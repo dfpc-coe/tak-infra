@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v2.4.0 - 2026-12-02
+
+- :arrow_up: Update Postgres @ 18.6
+
 ### v2.3.1 - 2026-11-24
 
 - :bug: Remove a hardcoded `cotak-staging` secret lookup in `start` which stopped tasks in every other environment
