@@ -14,7 +14,7 @@ export default {
         DatabaseVersion: {
             Description: 'PostgreSQL database engine version',
             Type: 'String',
-            Default: '17.4'
+            Default: '18.6'
         }
     },
     Resources: {
