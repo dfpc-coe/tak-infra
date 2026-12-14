@@ -369,6 +369,12 @@ export default {
                         },{
                             Effect: 'Allow',
                             Action: [
+                                'cloudwatch:PutMetricData'
+                            ],
+                            Resource: '*'
+                        },{
+                            Effect: 'Allow',
+                            Action: [
                                 'kms:Decrypt',
                                 'kms:GenerateDataKey'
                             ],
@@ -391,10 +397,12 @@ export default {
                                 'secretsmanager:Put*'
                             ],
                             Resource: [
-                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-admin-cert']),
-
-                                // This is a wildcard as the generated ARN is occasionally prefixed with a random hash
-                                // IE: tak-server-network-cotak-staging/root-ca/revoke-m43Ei7
+                                // Secret ARNs end in a random suffix: tak-server-network-cotak-staging/root-ca/revoke-m43Ei7
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-admin-cert-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-int-ca-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-server-cert-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/truststore-root-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/truststore-int-ca-*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/root-ca/*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/intermediate-ca/*'])
                             ]
@@ -512,7 +520,7 @@ export default {
                 ServiceName: cf.stackName,
                 Cluster: cf.join(['tak-vpc-', cf.ref('Environment')]),
                 TaskDefinition: cf.ref('TaskDefinition'),
-                HealthCheckGracePeriodSeconds: 300,
+                HealthCheckGracePeriodSeconds: 900,
                 LaunchType: 'FARGATE',
                 PropagateTags: 'SERVICE',
                 EnableExecuteCommand: cf.ref('EnableExecute'),

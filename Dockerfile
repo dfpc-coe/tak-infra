@@ -25,7 +25,7 @@ ENV NVM_DIR=/usr/local/nvm
 ENV NODE_VERSION=24
 
 FROM base AS release-staging
-ENV TAK_VERSION=takserver-docker-5.10-DEV-56
+ENV TAK_VERSION=takserver-docker-5.10-DEV-59
 
 FROM base AS release-prod
 ENV TAK_VERSION=takserver-docker-5.10-DEV-47
@@ -34,13 +34,13 @@ FROM release-${TAK_RELEASE}
 ARG TAK_RELEASE
 
 RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
-        wget -q "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
+        curl -fsSL -o "${TAK_VERSION}.zip" "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
     fi
 
 RUN unzip -q "./${TAK_VERSION}.zip" \
     && rm "./${TAK_VERSION}.zip" \
     && rm -rf "./${TAK_VERSION}/docker" \
-    && mv ./${TAK_VERSION}/tak/* ./ \
+    && cp -a ./${TAK_VERSION}/tak/. ./ \
     && rm -rf "./${TAK_VERSION}"
 
 RUN mkdir -p $NVM_DIR \
