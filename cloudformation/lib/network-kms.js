@@ -68,6 +68,30 @@ export default {
                 KmsKeyId: cf.ref('KMS')
             }
         },
+        TAKIntermediatePublic: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' TAK Intermediate CA Public Cert']),
+                Name: cf.join([cf.stackName, '/intermediate-ca/public']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
+        TAKIntermediatePrivate: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' TAK Intermediate CA Private Key']),
+                Name: cf.join([cf.stackName, '/intermediate-ca/private']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
+        TAKIntermediateRevokeIndex: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' TAK Intermediate CA Revocation Index']),
+                Name: cf.join([cf.stackName, '/intermediate-ca/revoke-index']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
         TAKServerCert: {
             Type: 'AWS::SecretsManager::Secret',
             Properties: {

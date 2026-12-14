@@ -1,4 +1,6 @@
-FROM eclipse-temurin:17-jammy
+ARG TAK_RELEASE=prod
+
+FROM eclipse-temurin:25-jammy AS base
 RUN apt update \
     && apt-get install -y cron emacs-nox net-tools vim certbot curl libxml2-utils unzip nodejs awscli
 
@@ -21,10 +23,18 @@ EXPOSE 9001
 
 ENV NVM_DIR=/usr/local/nvm
 ENV NODE_VERSION=24
-ENV TAK_VERSION=takserver-docker-5.6-RELEASE-2
+
+FROM base AS release-staging
+ENV TAK_VERSION=takserver-docker-5.10-DEV-56
+
+FROM base AS release-prod
+ENV TAK_VERSION=takserver-docker-5.10-DEV-47
+
+FROM release-${TAK_RELEASE}
+ARG TAK_RELEASE
 
 RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
-        wget -q "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_VERSION}.zip"; \
+        wget -q "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
     fi
 
 RUN unzip -q "./${TAK_VERSION}.zip" \

@@ -6,7 +6,7 @@ import CoreConfigType from './src/CoreConfigType.js';
 import { randomUUID } from 'node:crypto';
 import { toPem } from 'jks-js';
 import { execSync } from 'node:child_process';
-import * as xmljs from 'xml-js';
+import * as xmljs from '@tak-ps/xml-js';
 
 type BuildOptions = {
     takdir: string,

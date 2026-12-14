@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import * as fsp from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import * as xmljs from 'xml-js';
+import * as xmljs from '@tak-ps/xml-js';
 import assert from 'node:assert';
 
 const REQUIRED_ENV: Record<string, string> = {
@@ -324,4 +324,65 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
     const httpsConnector = coreConfig.Configuration.network.connector.find((c: any) => c._attributes._name === 'https');
     assert.strictEqual(httpsConnector._attributes.enableNonAdminUI, 'true');
     assert.strictEqual(httpsConnector._attributes.keystoreFile, join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.jks'));
+});
+
+test('CoreConfig Build keeps XML special characters in attributes escaped', async (t) => {
+    const takdir = await fsp.mkdtemp(join(tmpdir(), 'tak-'));
+    const tmpWorkingDir = await fsp.mkdtemp(join(tmpdir(), 'tmp-'));
+    const canonicalConfigDir = join(takdir, 'config-persist');
+    const canonicalConfigPath = join(canonicalConfigDir, 'CoreConfig.xml');
+
+    t.after(async () => {
+        await Promise.all([
+            fsp.rm(takdir, { recursive: true, force: true }),
+            fsp.rm(tmpWorkingDir, { recursive: true, force: true })
+        ]);
+    });
+
+    await fsp.mkdir(canonicalConfigDir, { recursive: true });
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+
+    const uidInject = '<uidInject uid="a&amp;b" toInject="&lt;__video url=&quot;rtsp://example.com/a?b=1&amp;c=2&quot;/&gt;"/>';
+    const baseXml = await fsp.readFile('./CoreConfig.base.xml', 'utf-8');
+    const injectedXml = baseXml.replace(
+        '<injectionfilter enable="true"></injectionfilter>',
+        `<injectionfilter enable="true">${uidInject}</injectionfilter>`
+    );
+    assert.notStrictEqual(injectedXml, baseXml);
+    await fsp.writeFile(canonicalConfigPath, injectedXml);
+
+    const buildOpts = {
+        takdir,
+        tmpdir: tmpWorkingDir,
+        version: REQUIRED_ENV.TAK_VERSION,
+        domain: REQUIRED_ENV.HostedDomain,
+        configDir: canonicalConfigDir,
+        stackName: REQUIRED_ENV.StackName,
+        postgres: {
+            username: REQUIRED_ENV.PostgresUsername,
+            password: 'p<a>s&s"word',
+            url: REQUIRED_ENV.PostgresURL
+        },
+        ldap: {
+            dn: REQUIRED_ENV.LDAP_DN,
+            secureUrl: REQUIRED_ENV.LDAP_SECURE_URL,
+            serviceUser: REQUIRED_ENV.LDAP_SERVICE_USER,
+            serviceUserPassword: REQUIRED_ENV.LDAP_SERVICE_USER_PASSWORD
+        },
+        skipKeystoreValidation: true
+    };
+
+    await build(buildOpts);
+    await build(buildOpts);
+
+    const coreConfigXml = await fsp.readFile(canonicalConfigPath, 'utf-8');
+    assert.ok(coreConfigXml.includes(uidInject));
+    assert.ok(coreConfigXml.includes('password="p&lt;a&gt;s&amp;s&quot;word"'));
+
+    const coreConfig = xmljs.xml2js(coreConfigXml, { compact: true }) as any;
+    assert.deepStrictEqual(coreConfig.Configuration.filter.injectionfilter.uidInject._attributes, {
+        uid: 'a&b',
+        toInject: '<__video url="rtsp://example.com/a?b=1&c=2"/>'
+    });
+    assert.strictEqual(coreConfig.Configuration.repository.connection._attributes.password, 'p<a>s&s"word');
 });

@@ -15,6 +15,27 @@ if [ -d "/opt/tak-conf" ]; then
     cp -a /opt/tak-conf/. /opt/tak/
 fi
 
+if [[ -n "${RETENTION_COT_DAYS:-}" ]] && [[ -n "${RETENTION_FILE_DAYS:-}" ]]; then
+    echo "ok - TAK Server - Retention: ${RETENTION_COT_DAYS} days CoT, ${RETENTION_FILE_DAYS} days Files"
+    mkdir -p /opt/tak/conf/retention
+    cat > /opt/tak/conf/retention/retention-policy.yml <<EOF
+---
+dataRetentionMap:
+  cot: $((RETENTION_COT_DAYS * 86400))
+  files: $((RETENTION_FILE_DAYS * 86400))
+  missionpackages: $((RETENTION_FILE_DAYS * 86400))
+  geochat: $((RETENTION_COT_DAYS * 86400))
+
+retentionSettings:
+  files:
+    exemptKeywords: ['permanent']
+EOF
+fi
+
+if [[ -z "${LDAP_SERVICE_USER:-}" ]] && [[ -n "${LDAP_SERVICE_USERNAME:-}" ]]; then
+    export LDAP_SERVICE_USER="cn=${LDAP_SERVICE_USERNAME},ou=users,${LDAP_DN}"
+fi
+
 # Ensure TAK certs Directory is present
 if [ -d "/opt/tak/certs/files/" ]; then
     mkdir -p "/opt/tak/certs/files/"
@@ -38,6 +59,9 @@ ROOT_CA_PUBLIC_TRUSTED=$(aws secretsmanager get-secret-value --secret-id tak-ser
 ROOT_CA_PRIVATE=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/root-ca/private --query SecretBinary --output text 2> /dev/null) || $(echo "")
 ROOT_CA_REVOKE=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/root-ca/revoke --query SecretBinary --output text 2> /dev/null) || $(echo "")
 TAK_INT_CA=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/tak-int-ca --query SecretBinary --output text 2> /dev/null) || $(echo "")
+TAK_INT_CA_PUBLIC=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/intermediate-ca/public --query SecretBinary --output text 2> /dev/null) || $(echo "")
+TAK_INT_CA_PRIVATE=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/intermediate-ca/private --query SecretBinary --output text 2> /dev/null) || $(echo "")
+TAK_INT_CA_REVOKE_INDEX=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/intermediate-ca/revoke-index --query SecretBinary --output text 2> /dev/null) || $(echo "")
 TAK_SERVER_CERT=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/tak-server-cert --query SecretBinary --output text 2> /dev/null) || $(echo "")
 TAK_TRUSTSTORE_ROOT=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/truststore-root --query SecretBinary --output text 2> /dev/null) || $(echo "")
 TAK_TRUSTSTORE_INT=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/truststore-int-ca --query SecretBinary --output text 2> /dev/null) || $(echo "")
@@ -65,6 +89,22 @@ fi
 if [[ -n ${TAK_INT_CA} ]]; then
     echo "ok - Intermediate CA - Found in AWS Secrets Manager"
     echo "${TAK_INT_CA}" | base64 --decode > "/opt/tak/certs/files/intermediate-ca-signing.jks"
+fi
+
+if [[ -n ${TAK_INT_CA_PUBLIC} ]]; then
+    echo "ok - Intermediate CA Public - Found in AWS Secrets Manager"
+    echo "${TAK_INT_CA_PUBLIC}" | base64 --decode > "/opt/tak/certs/files/intermediate-ca-signing.pem"
+fi
+
+if [[ -n ${TAK_INT_CA_PRIVATE} ]]; then
+    echo "ok - Intermediate CA Private - Found in AWS Secrets Manager"
+    echo "${TAK_INT_CA_PRIVATE}" | base64 --decode > "/opt/tak/certs/files/intermediate-ca-signing.key"
+    chmod og-rwx "/opt/tak/certs/files/intermediate-ca-signing.key"
+fi
+
+if [[ -n ${TAK_INT_CA_REVOKE_INDEX} ]] && [ ! -f "/opt/tak/certs/files/crl_index.txt" ]; then
+    echo "ok - Intermediate CA Revocation Index - Found in AWS Secrets Manager"
+    echo "${TAK_INT_CA_REVOKE_INDEX}" | base64 --decode > "/opt/tak/certs/files/crl_index.txt"
 fi
 
 if [[ -n ${TAK_SERVER_CERT} ]]; then
@@ -140,6 +180,21 @@ if [[ -z ${TAK_INT_CA} ]]; then
     aws secretsmanager put-secret-value \
         --secret-id "tak-server-network-${Environment}/truststore-int-ca" \
         --secret-binary fileb://files/truststore-intermediate-ca.jks || true
+fi
+
+# revokeCert.sh is called with the CoreConfig CAkey/CAcertificate paths plus .key/.pem
+if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.pem" ] && [ -f "/opt/tak/certs/files/intermediate-ca.pem" ] && [ -f "/opt/tak/certs/files/intermediate-ca.key" ]; then
+    cp /opt/tak/certs/files/intermediate-ca.pem /opt/tak/certs/files/intermediate-ca-signing.pem
+    cp /opt/tak/certs/files/intermediate-ca.key /opt/tak/certs/files/intermediate-ca-signing.key
+    chmod og-rwx /opt/tak/certs/files/intermediate-ca-signing.key
+
+    aws secretsmanager put-secret-value \
+        --secret-id "tak-server-network-${Environment}/intermediate-ca/public" \
+        --secret-binary fileb://files/intermediate-ca-signing.pem || true
+
+    aws secretsmanager put-secret-value \
+        --secret-id "tak-server-network-${Environment}/intermediate-ca/private" \
+        --secret-binary fileb://files/intermediate-ca-signing.key || true
 fi
 
 if [[ -z ${TAK_SERVER_CERT} ]]; then

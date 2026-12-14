@@ -53,15 +53,17 @@ export default {
             Type: 'String',
             Default: 'ldaps://example.com:636'
         },
-        LDAPServiceUser: {
-            Description: 'LDAP Bind User',
-            Type: 'String',
-            Default: 'cn=admin,dc=example,dc=com'
+        RetentionCotDays: {
+            Description: 'Days to retain CoT and GeoChat messages',
+            Type: 'Number',
+            MinValue: 1,
+            Default: 7
         },
-        LDAPServiceUserPassword: {
-            Description: 'LDAP Bind User Password',
-            Type: 'String',
-            Default: 'password'
+        RetentionFileDays: {
+            Description: 'Days to retain Files and Mission Packages',
+            Type: 'Number',
+            MinValue: 1,
+            Default: 60
         },
         WatchdogTopicArn: {
             Description: 'SNS Topic ARN (ie: a Rootly connected topic) that the TAK Server watchdog publishes failures to - blank disables notifications',
@@ -259,8 +261,11 @@ export default {
                         Name: 'LDAP_SECURE_URL',
                         Value: cf.ref('LDAPSecureUrl')
                     },{
-                        Name: 'LDAP_SERVICE_USER',
-                        Value: cf.ref('LDAPServiceUser')
+                        Name: 'RETENTION_COT_DAYS',
+                        Value: cf.ref('RetentionCotDays')
+                    },{
+                        Name: 'RETENTION_FILE_DAYS',
+                        Value: cf.ref('RetentionFileDays')
                     },{
                         Name: 'StackName',
                         Value: cf.stackName
@@ -311,8 +316,11 @@ export default {
                         Name: 'InitialCoreConfigXml',
                         ValueFrom: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-coreconfig-initial-secret']))
                     },{
+                        Name: 'LDAP_SERVICE_USERNAME',
+                        ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/svc:username::'])
+                    },{
                         Name: 'LDAP_SERVICE_USER_PASSWORD',
-                        ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-auth-', cf.ref('Environment'), '/svc:password::'])
+                        ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/svc:password::'])
                     },{
                         Name: 'PostgresUsername',
                         ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/rds/secret:username::'])
@@ -388,6 +396,7 @@ export default {
                                 // This is a wildcard as the generated ARN is occasionally prefixed with a random hash
                                 // IE: tak-server-network-cotak-staging/root-ca/revoke-m43Ei7
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/root-ca/*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/intermediate-ca/*'])
                             ]
                         },{
                             Effect: 'Allow',
@@ -476,7 +485,7 @@ export default {
                             ],
                             Resource: [
                                 cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-coreconfig-initial-secret'])),
-                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-auth-', cf.ref('Environment'), '/svc-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/svc-*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/rds/secret-*'])
                             ]
                         },{
@@ -486,7 +495,7 @@ export default {
                             ],
                             Resource: [
                                 cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-kms'])),
-                                cf.importValue(cf.join(['tak-auth-', cf.ref('Environment'), '-kms']))
+                                cf.importValue(cf.join(['tak-authentik-', cf.ref('Environment'), '-kms']))
                             ]
                         }]
                     }

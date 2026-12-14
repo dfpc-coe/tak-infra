@@ -24,8 +24,20 @@ for (const env of [
     }
 }
 
+const environments = process.env.Environment.split(',')
+    .map((environment) => environment.trim())
+    .filter(Boolean);
+
+const releases = new Set(environments.map((environment) => environment.includes('staging') ? 'staging' : 'prod'));
+if (!process.env.TAK_RELEASE && releases.size !== 1) {
+    console.error('Environment must not mix staging and prod environments');
+    process.exit(1);
+}
+
+process.env.TAK_RELEASE = process.env.TAK_RELEASE || [...releases][0];
+
 await login();
-console.error('ok - building containers');
+console.error(`ok - building containers (${process.env.TAK_RELEASE} TAK Server release)`);
 await tak();
 
 function login() {
@@ -51,14 +63,12 @@ function login() {
 }
 
 function tak() {
-    const images = process.env.Environment.split(',')
-        .map((environment) => environment.trim())
-        .filter(Boolean)
+    const images = environments
         .map((environment) => `$\{AWS_ACCOUNT_ID\}.dkr.ecr.$\{AWS_REGION\}.amazonaws.com/tak-vpc-${environment}-takserver:$\{GITSHA\}`);
 
     return new Promise((resolve, reject) => {
         const $ = CP.exec([
-            'docker build . -t takserver',
+            'docker build . --build-arg TAK_RELEASE=$\{TAK_RELEASE\} -t takserver',
             ...images.map((image) => `docker tag takserver:latest "${image}" && docker push "${image}"`)
         ].join(' && '), (err) => {
             if (err) return reject(err);
