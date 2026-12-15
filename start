@@ -290,7 +290,19 @@ echo "ok - TAK Server - Starting server"
 
 echo "ok - TAK Server - Starting to elevate admin user privileges..."
 SetAdminCommand="java -jar /opt/tak/utils/UserManager.jar certmod -A /opt/tak/certs/files/admin.pem"
+SetAdminAttempts=0
+SetAdminMaxAttempts="${ADMIN_ELEVATION_MAX_ATTEMPTS:-60}"
 while ! $SetAdminCommand; do
+   SetAdminAttempts=$((SetAdminAttempts + 1))
+   if [ "$SetAdminAttempts" -ge "$SetAdminMaxAttempts" ]; then
+      echo "not ok - TAK Server - Elevating admin user privileges failed after ${SetAdminAttempts} attempts, exiting"
+      for log in /opt/tak/logs/takserver-*.log; do
+         [ -f "$log" ] || continue
+         echo "not ok - TAK Server - Errors from ${log}"
+         grep -E ' ERROR |Caused by:|Exception' "$log" | tail -n 40 || true
+      done
+      exit 1
+   fi
    echo "not ok - TAK Server - Elevating admin user privileges failed, retrying in 10 seconds..."
    sleep 10
 done

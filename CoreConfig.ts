@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
+import * as path from 'node:path';
 import { Value } from '@sinclair/typebox/value';
 import type { Static } from '@sinclair/typebox';
 import CoreConfigType from './src/CoreConfigType.js';
@@ -120,7 +121,7 @@ export async function build(
     applyDeployConfiguration(coreConfig, opts);
 
     if (shouldValidateKeystores) {
-        validateConfiguredKeystores(coreConfig);
+        validateConfiguredKeystores(coreConfig, opts.takdir);
     }
 
     await fsp.writeFile(canonicalCoreConfigPath, serializeCoreConfig(coreConfig));
@@ -350,7 +351,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
     security.missionTls = missionTls;
 }
 
-function validateConfiguredKeystores(coreConfig: Static<typeof CoreConfigType>) {
+function validateConfiguredKeystores(coreConfig: Static<typeof CoreConfigType>, takdir: string) {
     const configuration = (coreConfig as XmlObject).Configuration as XmlObject;
     const network = configuration.network as XmlObject;
     const connectors = ensureArray(network.connector as XmlObject | XmlObject[] | undefined);
@@ -359,55 +360,59 @@ function validateConfiguredKeystores(coreConfig: Static<typeof CoreConfigType>) 
         console.warn('No Network Connectors Found');
     }
 
-    for (const connector of connectors) {
-        const connectorAttributes = connector._attributes;
+    const validateStores = (element: XmlObject | undefined) => {
+        const attributes = element?._attributes;
+        if (!attributes) return;
 
-        if (connectorAttributes?.keystoreFile && connectorAttributes.keystorePass) {
-            validateKeystore(
-                connectorAttributes.keystoreFile as string,
-                connectorAttributes.keystorePass as string
-            );
+        for (const [fileKey, passKey] of [
+            ['keystoreFile', 'keystorePass'],
+            ['truststoreFile', 'truststorePass'],
+            ['ldapsTruststoreFile', 'ldapsTruststorePass']
+        ]) {
+            if (attributes[fileKey]) {
+                validateKeystore(takdir, attributes[fileKey] as string, attributes[passKey] as string | undefined);
+            }
         }
+
+        if (attributes.crlFile) {
+            validateFile(takdir, attributes.crlFile as string);
+        }
+
+        for (const crl of ensureArray(element.crl as XmlObject | XmlObject[] | undefined)) {
+            if (crl._attributes?.crlFile) {
+                validateFile(takdir, crl._attributes.crlFile as string);
+            }
+        }
+    };
+
+    for (const connector of connectors) {
+        validateStores(connector);
     }
 
     const certificateSigning = configuration.certificateSigning as XmlObject | undefined;
-    const certificateSigningConfig = certificateSigning?.TAKServerCAConfig as XmlObject | undefined;
-    if (certificateSigningConfig?._attributes) {
-        validateKeystore(
-            certificateSigningConfig._attributes.keystoreFile as string,
-            certificateSigningConfig._attributes.keystorePass as string
-        );
-    }
+    validateStores(certificateSigning?.TAKServerCAConfig as XmlObject | undefined);
 
     const auth = configuration.auth as XmlObject | undefined;
-    const ldap = auth?.ldap as XmlObject | undefined;
-    const ldapAttributes = ldap?._attributes;
-    if (ldapAttributes?.ldapsTruststoreFile && ldapAttributes.ldapsTruststorePass) {
-        validateKeystore(
-            ldapAttributes.ldapsTruststoreFile as string,
-            ldapAttributes.ldapsTruststorePass as string
-        );
+    validateStores(auth?.ldap as XmlObject | undefined);
+
+    const oauth = auth?.oauth as XmlObject | undefined;
+    for (const server of [
+        ...ensureArray(oauth?.authServer as XmlObject | XmlObject[] | undefined),
+        ...ensureArray(oauth?.openIdDiscoveryConfiguration as XmlObject | XmlObject[] | undefined)
+    ]) {
+        validateStores(server);
     }
 
     const security = configuration.security as XmlObject | undefined;
-    const tls = security?.tls as XmlObject | undefined;
-    if (tls?._attributes) {
-        validateKeystore(
-            tls._attributes.keystoreFile as string,
-            tls._attributes.keystorePass as string
-        );
-    }
+    validateStores(security?.tls as XmlObject | undefined);
 
     for (const missionTls of ensureArray(security?.missionTls as XmlObject | XmlObject[] | undefined)) {
-        const missionTlsAttributes = missionTls._attributes;
-
-        if (missionTlsAttributes?.keystoreFile && missionTlsAttributes.keystorePass) {
-            validateKeystore(
-                missionTlsAttributes.keystoreFile as string,
-                missionTlsAttributes.keystorePass as string
-            );
-        }
+        validateStores(missionTls);
     }
+
+    const federation = configuration.federation as XmlObject | undefined;
+    const federationServer = federation?.['federation-server'] as XmlObject | undefined;
+    validateStores(federationServer?.tls as XmlObject | undefined);
 }
 
 function upsertNamedConnector(configuration: XmlObject, connectorName: string) {
@@ -495,10 +500,21 @@ async function lstatIfExists(filePath: string) {
     }
 }
 
-function validateKeystore(file: string, pass: string) {
-    fs.accessSync(file);
-    const jksBuffer = fs.readFileSync(file);
-    toPem(jksBuffer, pass);
+function validateFile(takdir: string, file: string): string {
+    const resolved = path.isAbsolute(file) ? file : path.join(takdir, file);
+    fs.accessSync(resolved);
+    return resolved;
+}
+
+function validateKeystore(takdir: string, file: string, pass?: string) {
+    const resolved = validateFile(takdir, file);
+    if (pass === undefined) return;
+
+    try {
+        toPem(fs.readFileSync(resolved), pass);
+    } catch (err) {
+        throw new Error(`Failed to read keystore ${resolved}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+    }
 }
 
 function isNodeError(error: unknown): error is NodeJS.ErrnoException {
