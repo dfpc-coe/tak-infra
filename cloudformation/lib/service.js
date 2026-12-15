@@ -43,16 +43,6 @@ export default {
             AllowedValues: ['true', 'false'],
             Default: 'false'
         },
-        LDAPDN: {
-            Description: 'LDAP DN',
-            Type: 'String',
-            Default: 'dc=example,dc=com'
-        },
-        LDAPSecureUrl: {
-            Description: 'LDAP Secure Connection URL',
-            Type: 'String',
-            Default: 'ldaps://example.com:636'
-        },
         RetentionCotDays: {
             Description: 'Days to retain CoT and GeoChat messages',
             Type: 'Number',
@@ -256,10 +246,10 @@ export default {
                     }],
                     Environment: [{
                         Name: 'LDAP_DN',
-                        Value: cf.ref('LDAPDN')
+                        Value: 'dc=ldap,dc=goauthentik,dc=io'
                     },{
                         Name: 'LDAP_SECURE_URL',
-                        Value: cf.ref('LDAPSecureUrl')
+                        Value: cf.join(['ldaps://ldap.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), ':636'])
                     },{
                         Name: 'RETENTION_COT_DAYS',
                         Value: cf.ref('RetentionCotDays')
