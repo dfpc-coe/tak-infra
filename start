@@ -214,14 +214,16 @@ if [[ -z ${TAK_SERVER_CERT} ]]; then
         --secret-binary fileb://files/takserver.jks || true
 fi
 
-if [ ! -f "/opt/tak/certs/files/admin.p12" ]; then
-    echo "ok - TAK Server - Generating Admin Client Certificate"
+AdminCertName="${StackName:-TAKServer}-admin"
 
-    { yes || :; } | /opt/tak/certs/makeCert.sh client admin
+if [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ]; then
+    echo "ok - TAK Server - Generating Admin Client Certificate ${AdminCertName}"
+
+    { yes || :; } | /opt/tak/certs/makeCert.sh client "${AdminCertName}"
 
     aws secretsmanager put-secret-value \
         --secret-id tak-server-network-${Environment}/tak-admin-cert \
-        --secret-binary fileb://files/admin.p12 || true
+        --secret-binary "fileb://files/${AdminCertName}.p12" || true
 fi
 
 # Always rebuild the TAK keystore from the current LetsEncrypt cert so renewals are picked up
@@ -289,7 +291,7 @@ echo "ok - TAK Server - Starting server"
 /opt/tak/configureInDocker.sh init &
 
 echo "ok - TAK Server - Starting to elevate admin user privileges..."
-SetAdminCommand="java -jar /opt/tak/utils/UserManager.jar certmod -A /opt/tak/certs/files/admin.pem"
+SetAdminCommand="java -jar /opt/tak/utils/UserManager.jar certmod -A /opt/tak/certs/files/${AdminCertName}.pem"
 SetAdminAttempts=0
 SetAdminMaxAttempts="${ADMIN_ELEVATION_MAX_ATTEMPTS:-60}"
 while ! $SetAdminCommand; do
