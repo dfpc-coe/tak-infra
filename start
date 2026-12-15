@@ -165,6 +165,11 @@ if [[ -z ${TAK_TRUSTSTORE_ROOT} ]]; then
     fi
 fi
 
+if [ ! -f "/opt/tak/certs/files/fed-truststore.jks" ] && [ -f "/opt/tak/certs/files/truststore-root.jks" ]; then
+    echo "ok - TAK Server - Generating Federation Truststore from Truststore Root"
+    cp /opt/tak/certs/files/truststore-root.jks /opt/tak/certs/files/fed-truststore.jks
+fi
+
 # Check if TAK certs exist, otherwise generate them
 if [[ -z ${TAK_INT_CA} ]]; then
     if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ]; then

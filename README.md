@@ -114,16 +114,6 @@ If operators would rather not place `config/CoreConfig.xml` in the bucket before
 `InitialCoreConfigXml`, and startup copies it onto the file system only when `CoreConfig.xml` is not
 already present. An existing CoreConfig on the file system always wins.
 
-To migrate certificate secrets and seed the initial CoreConfig directly from an existing TAK host, run:
-
-```sh
-./migrate.sh --network-stack tak-server-network-prod <ssh-name>
-```
-
-The migration script streams remote files over SSH directly into AWS Secrets Manager; it does not write a local
-archive or intermediate migration bundle. Use `--sudo` when the SSH user needs passwordless sudo to read the TAK
-files, and repeat `--ssh-option` for custom SSH options.
-
 > [!NOTE]
 > The deploy tool can be run via the following
 >

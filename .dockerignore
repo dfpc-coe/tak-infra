@@ -16,7 +16,6 @@
  coverage/
  test/
  context
- migrate.sh
  finalize.sql
  *.dump
  .env*
