@@ -37,11 +37,12 @@ RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
         curl -fsSL -o "${TAK_VERSION}.zip" "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
     fi
 
-RUN unzip -q "./${TAK_VERSION}.zip" \
+RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" \
+    && unzip -q "./${TAK_VERSION}.zip" \
     && rm "./${TAK_VERSION}.zip" \
-    && rm -rf "./${TAK_VERSION}/docker" \
-    && cp -a ./${TAK_VERSION}/tak/. ./ \
-    && rm -rf "./${TAK_VERSION}"
+    && rm -rf "./${TAK_DIR}/docker" \
+    && cp -a "./${TAK_DIR}/tak/." ./ \
+    && rm -rf "./${TAK_DIR}"
 
 RUN mkdir -p $NVM_DIR \
     && curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash \
