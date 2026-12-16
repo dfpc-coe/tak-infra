@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v2.4.1 - 2026-12-16
+
+- :rocket: Remove Let's Encrypt renewals for domains other than `HostedDomain` on task start
+
 ### v2.4.0 - 2026-12-02
 
 - :arrow_up: Update Postgres @ 18.6

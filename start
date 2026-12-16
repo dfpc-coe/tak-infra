@@ -246,6 +246,16 @@ for name in PATH JAVA_HOME HostedDomain ECS_Cluster_Name ECS_Service_Name $(comp
 done > /opt/tak/letsencrypt-env
 chmod 600 /opt/tak/letsencrypt-env
 
+# Remove renewals for domains this server is no longer hosted on
+for renewal in /etc/letsencrypt/renewal/*.conf; do
+    [ -f "${renewal}" ] || continue
+    name="$(basename "${renewal}" .conf)"
+    if [ "${name}" != "${HostedDomain}" ]; then
+        echo "ok - Certbot - Removing stale renewal for ${name}"
+        certbot delete --cert-name "${name}" --non-interactive || echo "not ok - Certbot - Failed to remove stale renewal for ${name}"
+    fi
+done
+
 # Request LetsEncrypt certs in background
 /opt/tak/letsencrypt-request-cert.sh &
 
