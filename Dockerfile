@@ -25,7 +25,7 @@ ENV NVM_DIR=/usr/local/nvm
 ENV NODE_VERSION=24
 
 FROM base AS release-staging
-ENV TAK_VERSION=takserver-docker-5.10-DEV-62
+ENV TAK_VERSION=takserver-docker-5.10-DEV-60-a8abb7632
 
 FROM base AS release-prod
 ENV TAK_VERSION=takserver-docker-5.10-DEV-47
