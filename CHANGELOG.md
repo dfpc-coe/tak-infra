@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+- :rocket: Run retention daily at 12:00 UTC to match COTAK production
+
 ### v2.5.0 - 2026-12-21
 
 - :bug: Derive the cluster parameter group family and `log_connections` value from `DatabaseVersion`; the family was fixed at `aurora-postgresql17` while the version defaulted to `18.6`
