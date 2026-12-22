@@ -12,6 +12,13 @@
 
 ### Pending Release
 
+### v2.5.0 - 2026-12-21
+
+- :bug: Derive the cluster parameter group family and `log_connections` value from `DatabaseVersion`; the family was fixed at `aurora-postgresql17` while the version defaulted to `18.6`
+- :tada: Add `EnablePgLogical` network-stack parameter to preload `pglogical` for migrating an existing database into the cluster
+- :rocket: Allow `db.r6g` and `db.r7g` `large`/`xlarge` database sizes
+- :rocket: Migrate stack: `SourceFamily` and `MaxSlotWalKeepSize` parameters
+
 ### v2.4.1 - 2026-12-16
 
 - :rocket: Remove Let's Encrypt renewals for domains other than `HostedDomain` on task start

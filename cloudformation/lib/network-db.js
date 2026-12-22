@@ -8,14 +8,28 @@ export default {
             Description: 'Database size to create',
             AllowedValues: [
                 'db.t4g.medium',
-                'db.t4g.large'
+                'db.t4g.large',
+                'db.r6g.large',
+                'db.r6g.xlarge',
+                'db.r7g.large',
+                'db.r7g.xlarge'
             ]
         },
         DatabaseVersion: {
             Description: 'PostgreSQL database engine version',
             Type: 'String',
             Default: '18.6'
+        },
+        EnablePgLogical: {
+            Description: 'Preload pglogical so the cluster can subscribe to an existing database - reboot the instances after changing',
+            Type: 'String',
+            AllowedValues: ['true', 'false'],
+            Default: 'false'
         }
+    },
+    Conditions: {
+        IsPostgres17: cf.equals(cf.select(0, cf.split('.', cf.ref('DatabaseVersion'))), '17'),
+        HasPgLogical: cf.equals(cf.ref('EnablePgLogical'), 'true')
     },
     Resources: {
         DBMasterSecret: {
@@ -63,12 +77,12 @@ export default {
         DBClusterParameterGroup: {
             Type: 'AWS::RDS::DBClusterParameterGroup',
             Properties: {
-                DBClusterParameterGroupName: cf.stackName,
                 Description: cf.join([cf.stackName, ' Aurora PostgreSQL Cluster Parameter Group']),
-                Family: 'aurora-postgresql17',
+                Family: cf.join(['aurora-postgresql', cf.select(0, cf.split('.', cf.ref('DatabaseVersion')))]),
                 Parameters: {
+                    'shared_preload_libraries': cf.if('HasPgLogical', 'pg_stat_statements,pglogical', cf.noValue),
                     'rds.logical_replication': '1',
-                    'log_connections': '1',
+                    'log_connections': cf.if('IsPostgres17', '1', 'receipt,authentication,authorization'),
                     'log_disconnections': '1'
                 }
             }
