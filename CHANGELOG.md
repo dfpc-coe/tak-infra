@@ -12,7 +12,11 @@
 
 ### Pending Release
 
+### v2.6.0 - 2026-12-21
+
 - :rocket: Run retention daily at 12:00 UTC to match COTAK production
+- :tada: Web sign in through Authentik (OIDC), on by default through the `EnableOIDC` parameter. Deploy the auth-infra release that creates the `tak-authentik-<env>/tak-oidc` secret first
+- :white_check_mark: Add tests for the OIDC configuration
 
 ### v2.5.0 - 2026-12-21
 

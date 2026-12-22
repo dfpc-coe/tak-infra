@@ -57,6 +57,19 @@ Attributes that the deploy only sets on first creation (for example `validityDay
 be tuned by operators without being reset. The startup script still validates the final file against the
 TAK Server XSD before launching.
 
+#### OIDC Sign In
+
+`EnableOIDC` (default `true`) signs users in to the web interfaces on ports 443 and 8446 through Authentik. The client
+credentials come from the `tak-authentik-<env>/tak-oidc` secret, which the
+[auth-infra](https://github.com/dfpc-coe/auth-infra) stack creates and which must exist before the service is deployed.
+
+On every task start the config generator reads the endpoints and signing keys from Authentik and writes them to the
+`Authentik` entry in `<auth><oauth>`. If Authentik is unreachable the previous values are kept, or OIDC is skipped if
+there are none. Restart the service after rotating the signing key or client secret.
+
+Groups are still resolved through LDAP. Setting `EnableOIDC` to `false` removes the `Authentik` entry, so use another name
+for an entry managed by hand. Set `useTakServerLoginPage="true"` on `<oauth>` to keep the TAK Server login page.
+
 #### Watchdog
 
 `start` launches `watchdog.sh` next to TAK Server. The script is maintained in the

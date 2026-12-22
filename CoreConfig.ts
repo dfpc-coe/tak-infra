@@ -4,7 +4,8 @@ import * as path from 'node:path';
 import { Value } from '@sinclair/typebox/value';
 import type { Static } from '@sinclair/typebox';
 import CoreConfigType from './src/CoreConfigType.js';
-import { randomUUID } from 'node:crypto';
+import { createPublicKey, randomUUID } from 'node:crypto';
+import type { JsonWebKeyInput } from 'node:crypto';
 import { toPem } from 'jks-js';
 import { execSync } from 'node:child_process';
 import * as xmljs from '@tak-ps/xml-js';
@@ -32,8 +33,22 @@ type BuildOptions = {
         secureUrl: string,
         serviceUser: string,
         serviceUserPassword: string
+    },
+    oidc?: {
+        discoveryUrl: string,
+        clientId: string,
+        clientSecret: string
     }
 };
+
+type OIDCMetadata = {
+    issuer: string,
+    authEndpoint: string,
+    tokenEndpoint: string,
+    keys: string[]
+};
+
+const OIDC_SERVER_NAME = 'Authentik';
 
 const INITIAL_CORE_CONFIG_SENTINEL = '__TAK_INFRA_INITIAL_CORECONFIG_NOT_SET__';
 
@@ -81,7 +96,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             secureUrl: process.env.LDAP_SECURE_URL!,
             serviceUser: process.env.LDAP_SERVICE_USER!,
             serviceUserPassword: process.env.LDAP_SERVICE_USER_PASSWORD!
-        }
+        },
+        oidc: process.env.OIDC_DISCOVERY_URL && process.env.OIDC_CLIENT_ID && process.env.OIDC_CLIENT_SECRET ? {
+            discoveryUrl: process.env.OIDC_DISCOVERY_URL,
+            clientId: process.env.OIDC_CLIENT_ID,
+            clientSecret: process.env.OIDC_CLIENT_SECRET
+        } : undefined
     });
 }
 
@@ -119,6 +139,7 @@ export async function build(
 
     warnOnUnexpectedShape(coreConfig);
     applyDeployConfiguration(coreConfig, opts);
+    await applyOIDCConfiguration(coreConfig, opts);
 
     if (shouldValidateKeystores) {
         validateConfiguredKeystores(coreConfig, opts.takdir);
@@ -349,6 +370,122 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
     });
     missionTls[0] = primaryMissionTls;
     security.missionTls = missionTls;
+}
+
+async function applyOIDCConfiguration(coreConfig: Static<typeof CoreConfigType>, opts: BuildOptions) {
+    const configuration = (coreConfig as XmlObject).Configuration as XmlObject;
+    const auth = configuration.auth as XmlObject;
+    auth.oauth ??= {};
+    const oauth = auth.oauth as XmlObject;
+
+    const servers = ensureArray(oauth.authServer as XmlObject | XmlObject[] | undefined);
+    const others = servers.filter((server) => server._attributes?.name !== OIDC_SERVER_NAME);
+    let server = servers.find((server) => server._attributes?.name === OIDC_SERVER_NAME);
+
+    if (!opts.oidc) {
+        if (server) {
+            console.log('ok - TAK Server - OIDC disabled - Removing sign in configuration');
+            setAuthServers(oauth, others);
+        }
+
+        return;
+    }
+
+    let metadata: OIDCMetadata | undefined;
+
+    try {
+        metadata = await fetchOIDCMetadata(opts.oidc.discoveryUrl);
+    } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+
+        if (!server) {
+            console.warn(`warn - TAK Server - OIDC sign in not configured: ${message}`);
+            return;
+        }
+
+        console.warn(`warn - TAK Server - OIDC metadata not refreshed, keeping existing endpoints & keys: ${message}`);
+    }
+
+    server ??= {};
+    setAttributes(server, {
+        name: OIDC_SERVER_NAME,
+        clientId: opts.oidc.clientId,
+        secret: opts.oidc.clientSecret,
+        redirectUri: `https://${opts.domain}/login/redirect`,
+        ...(metadata ? {
+            issuer: metadata.issuer,
+            authEndpoint: metadata.authEndpoint,
+            tokenEndpoint: metadata.tokenEndpoint
+        } : {})
+    }, {
+        scope: 'openid profile email offline_access'
+    });
+
+    if (metadata) {
+        server.key = metadata.keys.map((key) => ({ _text: key }));
+    }
+
+    // groupsClaim names a claim that is never issued so that TAK Server resolves groups through LDAP
+    setAttributes(oauth, {}, {
+        oauthUseGroupCache: true,
+        usernameClaim: 'preferred_username',
+        groupsClaim: 'use_ldap'
+    });
+
+    // TAK Server web sign in only uses the first entry
+    setAuthServers(oauth, [server, ...others]);
+
+    console.log('ok - TAK Server - OIDC sign in configured');
+}
+
+function setAuthServers(oauth: XmlObject, servers: XmlObject[]) {
+    const discovery = oauth.openIdDiscoveryConfiguration;
+
+    delete oauth.authServer;
+    delete oauth.openIdDiscoveryConfiguration;
+
+    // The XSD requires authServer before openIdDiscoveryConfiguration
+    if (servers.length) oauth.authServer = servers;
+    if (discovery) oauth.openIdDiscoveryConfiguration = discovery;
+}
+
+async function fetchOIDCMetadata(discoveryUrl: string): Promise<OIDCMetadata> {
+    const discovery = await fetchJSON(discoveryUrl);
+
+    for (const key of ['issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri']) {
+        if (typeof discovery[key] !== 'string') {
+            throw new Error(`${discoveryUrl} is missing ${key}`);
+        }
+    }
+
+    const jwksUri = discovery.jwks_uri as string;
+    const jwks = await fetchJSON(jwksUri);
+
+    // TAK Server only verifies RS256 signatures
+    const keys = (Array.isArray(jwks.keys) ? jwks.keys as JsonWebKeyInput['key'][] : [])
+        .filter((key) => key.kty === 'RSA' && key.use !== 'enc' && (!key.alg || key.alg === 'RS256'))
+        .map((key) => createPublicKey({ key, format: 'jwk' }).export({ type: 'spki', format: 'der' }).toString('base64'));
+
+    if (!keys.length) {
+        throw new Error(`${jwksUri} has no RS256 signing keys`);
+    }
+
+    return {
+        issuer: discovery.issuer as string,
+        authEndpoint: discovery.authorization_endpoint as string,
+        tokenEndpoint: discovery.token_endpoint as string,
+        keys
+    };
+}
+
+async function fetchJSON(url: string): Promise<Record<string, unknown>> {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+
+    if (!res.ok) {
+        throw new Error(`${url} returned ${res.status}`);
+    }
+
+    return await res.json() as Record<string, unknown>;
 }
 
 function validateConfiguredKeystores(coreConfig: Static<typeof CoreConfigType>, takdir: string) {
