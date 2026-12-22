@@ -57,7 +57,7 @@ web_modules/
 # Optional npm cache directory
 .npm
 
-# Optional eslint cache
+# Optional lint cache
 .eslintcache
 
 # Optional stylelint cache

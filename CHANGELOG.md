@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+- :tada: Web sign in through Authentik (OIDC), on by default through the `EnableOIDC` parameter. Deploy the auth-infra release that creates the `tak-authentik-<env>/tak-oidc` secret first
+- :white_check_mark: Add tests for the OIDC configuration
+
 ### v2.4.1 - 2026-12-16
 
 - :rocket: Remove Let's Encrypt renewals for domains other than `HostedDomain` on task start

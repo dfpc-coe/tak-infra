@@ -55,6 +55,12 @@ export default {
             MinValue: 1,
             Default: 60
         },
+        EnableOIDC: {
+            Description: 'Sign in to the TAK Server web interfaces through Authentik - requires the tak-oidc secret of the tak-authentik stack',
+            Type: 'String',
+            AllowedValues: ['true', 'false'],
+            Default: 'true'
+        },
         WatchdogTopicArn: {
             Description: 'SNS Topic ARN (ie: a Rootly connected topic) that the TAK Server watchdog publishes failures to - blank disables notifications',
             Type: 'String',
@@ -62,6 +68,7 @@ export default {
         }
     },
     Conditions: {
+        OIDCEnabled: cf.equals(cf.ref('EnableOIDC'), 'true'),
         HasWatchdogTopic: cf.not(cf.equals(cf.ref('WatchdogTopicArn'), ''))
     },
     Resources: {
@@ -301,7 +308,11 @@ export default {
                     },{
                         Name: 'WATCHDOG_SNS_TOPIC_ARN',
                         Value: cf.ref('WatchdogTopicArn')
-                    }],
+                    },
+                    cf.if('OIDCEnabled', {
+                        Name: 'OIDC_DISCOVERY_URL',
+                        Value: cf.join(['https://auth.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/application/o/tak-server/.well-known/openid-configuration'])
+                    }, cf.noValue)],
                     Secrets: [{
                         Name: 'InitialCoreConfigXml',
                         ValueFrom: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-coreconfig-initial-secret']))
@@ -317,7 +328,15 @@ export default {
                     },{
                         Name: 'PostgresPassword',
                         ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/rds/secret:password::'])
-                    }],
+                    },
+                    cf.if('OIDCEnabled', {
+                        Name: 'OIDC_CLIENT_ID',
+                        ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/tak-oidc:clientId::'])
+                    }, cf.noValue),
+                    cf.if('OIDCEnabled', {
+                        Name: 'OIDC_CLIENT_SECRET',
+                        ValueFrom: cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/tak-oidc:clientSecret::'])
+                    }, cf.noValue)],
                     LogConfiguration: {
                         LogDriver: 'awslogs',
                         Options: {
@@ -484,6 +503,7 @@ export default {
                             Resource: [
                                 cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-coreconfig-initial-secret'])),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/svc-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-authentik-', cf.ref('Environment'), '/tak-oidc-*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/rds/secret-*'])
                             ]
                         },{

@@ -250,9 +250,11 @@ const Auth = Type.Object({
                 refreshTokenName: Type.Optional(Type.String({ default: "refresh_token" })),
                 trustAllCerts: Type.Optional(Type.Boolean({ default: false })),
             }),
-            key: Type.Optional(Type.Array(Type.String()))
+            key: Type.Optional(Type.Array(Type.Object({
+                _text: Type.String()
+            })))
         }))),
-        openIdDiscoveryConfiguraiton: Type.Optional(Type.Array(Type.Object({
+        openIdDiscoveryConfiguration: Type.Optional(Type.Array(Type.Object({
             _attributes: Type.Object({
                 name: Type.String(),
                 clientId: Type.String(),
