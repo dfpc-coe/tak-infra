@@ -2,7 +2,7 @@
     "name": "@tak-ps/tak-infra",
     "type": "module",
     "private": true,
-    "version": "2.5.0",
+    "version": "2.6.0",
     "description": "CloudFormation managed infrastructure for TAK Server",
     "scripts": {
         "lint": "oxlint --type-aware CoreConfig.ts cloudformation/ src/ test/",
