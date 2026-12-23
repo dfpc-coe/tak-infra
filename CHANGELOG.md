@@ -14,7 +14,7 @@
 
 ### v2.7.1 - 2026-12-23
 
-- :bug: Download the TAK Server release over HTTPS and fail the build unless it matches the `TAK_SHA256` recorded beside `TAK_VERSION`
+- :bug: Download the TAK Server release over HTTPS and fail the build unless it matches the `TAK_SHA256` recorded beside `TAK_VERSION` - Credit @beartester34
 - :rocket: Remove the `EnablePgLogical` network-stack parameter and Postgres 17 `log_connections` handling now that the database migration is complete
 
 ### v2.7.0 - 2026-12-22
