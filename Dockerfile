@@ -26,17 +26,20 @@ ENV NODE_VERSION=24
 
 FROM base AS release-staging
 ENV TAK_VERSION=takserver-docker-5.10-DEV-60-a8abb7632
+ENV TAK_SHA256=14b055bdb4996778c43b02ceb74b001211cf377f8360a08d02db94446abe98b7
 
 FROM base AS release-prod
 ENV TAK_VERSION=takserver-docker-5.10-DEV-47
+ENV TAK_SHA256=10915101900de469f592bbf9b568acb9d8e573ca6b9846d2ab2cc4f8d3aa8c6b
 
 FROM release-${TAK_RELEASE}
 ARG TAK_RELEASE
 
 RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
-        curl -fsSL --retry 5 --retry-all-errors --speed-limit 1000000 --speed-time 30 \
-            -o "${TAK_VERSION}.zip" "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
-    fi
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors --speed-limit 1000000 --speed-time 30 \
+            -o "${TAK_VERSION}.zip" "https://tak-server-releases.s3.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
+    fi \
+    && echo "${TAK_SHA256:?TAK_SHA256 must be set}  ${TAK_VERSION}.zip" | sha256sum -c -
 
 RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" \
     && unzip -q "./${TAK_VERSION}.zip" \
