@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+- :rocket: Remove the `EnablePgLogical` network-stack parameter and Postgres 17 `log_connections` handling now that the database migration is complete
+
 ### v2.7.0 - 2026-12-22
 
 - :bug: Keep existing `<missionTls>` entries in CoreConfig instead of overwriting the first one, which invalidated mission tokens signed by that keystore
