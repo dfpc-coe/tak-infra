@@ -34,7 +34,8 @@ FROM release-${TAK_RELEASE}
 ARG TAK_RELEASE
 
 RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
-        curl -fsSL -o "${TAK_VERSION}.zip" "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
+        curl -fsSL --retry 5 --retry-all-errors --speed-limit 1000000 --speed-time 30 \
+            -o "${TAK_VERSION}.zip" "http://tak-server-releases.s3-website.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
     fi
 
 RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" \
