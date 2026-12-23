@@ -361,14 +361,19 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         keymanager: 'SunX509'
     });
 
+    // Existing missionTls entries hold previous signing keys; replacing one invalidates its mission tokens
     const missionTls = ensureArray(security.missionTls as XmlObject | XmlObject[] | undefined);
-    const primaryMissionTls = missionTls[0] ?? {};
-    setAttributes(primaryMissionTls, {
+    const rootKeystoreFile = `${opts.takdir}/certs/files/truststore-root.jks`;
+    let rootMissionTls = missionTls.find((candidate) => candidate?._attributes?.keystoreFile === rootKeystoreFile);
+    if (!rootMissionTls) {
+        rootMissionTls = {};
+        missionTls.push(rootMissionTls);
+    }
+    setAttributes(rootMissionTls, {
         keystore: 'JKS',
-        keystoreFile: `${opts.takdir}/certs/files/truststore-root.jks`,
+        keystoreFile: rootKeystoreFile,
         keystorePass: 'atakatak'
     });
-    missionTls[0] = primaryMissionTls;
     security.missionTls = missionTls;
 }
 

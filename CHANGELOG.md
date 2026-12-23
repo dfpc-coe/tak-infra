@@ -12,6 +12,11 @@
 
 ### Pending Release
 
+### v2.7.0 - 2026-12-22
+
+- :bug: Keep existing `<missionTls>` entries in CoreConfig instead of overwriting the first one, which invalidated mission tokens signed by that keystore
+- :tada: Expose the federation v2 port (9001) through the load balancer. Update the network stack before the service stack
+
 ### v2.6.0 - 2026-12-21
 
 - :rocket: Run retention daily at 12:00 UTC to match COTAK production

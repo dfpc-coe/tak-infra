@@ -132,6 +132,18 @@ export default {
                 Protocol: 'TCP'
             }
         },
+        Listener9001: {
+            Type: 'AWS::ElasticLoadBalancingV2::Listener',
+            Properties: {
+                DefaultActions: [{
+                    Type: 'forward',
+                    TargetGroupArn: cf.ref('TargetGroup9001')
+                }],
+                LoadBalancerArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-elb'])),
+                Port: 9001,
+                Protocol: 'TCP'
+            }
+        },
         TargetGroup8443: {
             Type: 'AWS::ElasticLoadBalancingV2::TargetGroup',
             Properties: {
@@ -196,6 +208,23 @@ export default {
                 HealthyThresholdCount: 2
             }
         },
+        TargetGroup9001: {
+            Type: 'AWS::ElasticLoadBalancingV2::TargetGroup',
+            Properties: {
+                Port: 9001,
+                Protocol: 'TCP',
+                TargetType: 'ip',
+                VpcId: cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-vpc'])),
+
+                // 9001 only listens when federation is enabled in CoreConfig
+                HealthCheckEnabled: true,
+                HealthCheckIntervalSeconds: 30,
+                HealthCheckPort: 8446,
+                HealthCheckProtocol: 'TCP',
+                HealthCheckTimeoutSeconds: 10,
+                HealthyThresholdCount: 2
+            }
+        },
         TaskDefinition: {
             Type: 'AWS::ECS::TaskDefinition',
             Properties: {
@@ -250,6 +279,8 @@ export default {
                         ContainerPort: 8446
                     },{
                         ContainerPort: 8089
+                    },{
+                        ContainerPort: 9001
                     }],
                     Environment: [{
                         Name: 'LDAP_DN',
@@ -526,6 +557,7 @@ export default {
         },
         Service: {
             Type: 'AWS::ECS::Service',
+            DependsOn: ['Listener443', 'Listener80', 'Listener8443', 'Listener8446', 'Listener8089', 'Listener9001'],
             Properties: {
                 ServiceName: cf.stackName,
                 Cluster: cf.join(['tak-vpc-', cf.ref('Environment')]),
@@ -563,6 +595,10 @@ export default {
                     ContainerName: 'api',
                     ContainerPort: 8089,
                     TargetGroupArn: cf.ref('TargetGroup8089')
+                },{
+                    ContainerName: 'api',
+                    ContainerPort: 9001,
+                    TargetGroupArn: cf.ref('TargetGroup9001')
                 }]
             }
         }
