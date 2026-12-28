@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+- :arrow_up: Update TAK Server to `5.10-DEV-51` (prod) and `5.10-DEV-64` (staging)
+
 ### v2.7.1 - 2026-12-23
 
 - :bug: Download the TAK Server release over HTTPS and fail the build unless it matches the `TAK_SHA256` recorded beside `TAK_VERSION` - Credit @beartester34
