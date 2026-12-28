@@ -68,7 +68,7 @@ function tak() {
 
     return new Promise((resolve, reject) => {
         const $ = CP.exec([
-            'docker build . --build-arg TAK_RELEASE=$\{TAK_RELEASE\} -t takserver',
+            'docker build . --platform linux/arm64 --build-arg TAK_RELEASE=$\{TAK_RELEASE\} -t takserver',
             ...images.map((image) => `docker tag takserver:latest "${image}" && docker push "${image}"`)
         ].join(' && '), (err) => {
             if (err) return reject(err);

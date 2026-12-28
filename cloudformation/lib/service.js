@@ -233,6 +233,10 @@ export default {
                 Memory: 4096 * 4,
                 NetworkMode: 'awsvpc',
                 RequiresCompatibilities: ['FARGATE'],
+                RuntimePlatform: {
+                    CpuArchitecture: 'ARM64',
+                    OperatingSystemFamily: 'LINUX'
+                },
                 Tags: [{
                     Key: 'Name',
                     Value: cf.join('-', [cf.stackName, 'api'])
