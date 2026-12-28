@@ -3,8 +3,6 @@
 # Build CoreConfig & Associated Cert Generation
 #
 
-. $NVM_DIR/nvm.sh
-
 set -euo pipefail
 
 echo "ok - TAK Server - New ECS Task starting..."

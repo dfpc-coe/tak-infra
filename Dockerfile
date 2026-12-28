@@ -2,7 +2,15 @@ ARG TAK_RELEASE=prod
 
 FROM eclipse-temurin:25-jammy AS base
 RUN apt update \
-    && apt-get install -y cron emacs-nox net-tools vim certbot curl libxml2-utils unzip nodejs awscli
+    && apt-get install -y cron emacs-nox net-tools vim certbot curl libxml2-utils unzip awscli libatomic1
+
+ENV NODE_VERSION=26.15.1
+ENV NODE_SHA256=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
+
+RUN curl -fsSL --retry 5 --retry-all-errors -o node.tar.gz "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.gz" \
+    && echo "${NODE_SHA256}  node.tar.gz" | sha256sum -c - \
+    && tar -xzf node.tar.gz -C /usr/local --strip-components=1 --no-same-owner \
+    && rm node.tar.gz
 
 ENV HOME=/opt/tak
 WORKDIR $HOME
@@ -10,7 +18,7 @@ WORKDIR $HOME
 COPY ./ $HOME/
 COPY ./conf/ /opt/tak-conf/
 
-RUN curl -fsSL https://gist.githubusercontent.com/ingalls/cd7b10d1de0d24fba1a32262869c492c/raw/watchdog.sh -o /opt/tak/watchdog.sh \
+RUN curl -fsSL --retry 5 --retry-all-errors https://gist.githubusercontent.com/ingalls/cd7b10d1de0d24fba1a32262869c492c/raw/watchdog.sh -o /opt/tak/watchdog.sh \
     && chmod +x /opt/tak/watchdog.sh
 
 EXPOSE 80
@@ -19,10 +27,6 @@ EXPOSE 8443
 EXPOSE 8446
 EXPOSE 9000
 EXPOSE 9001
-
-
-ENV NVM_DIR=/usr/local/nvm
-ENV NODE_VERSION=24
 
 FROM base AS release-staging
 ENV TAK_VERSION=takserver-docker-5.10-DEV-64
@@ -48,13 +52,6 @@ RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" 
     && cp -a "./${TAK_DIR}/tak/." ./ \
     && rm -rf "./${TAK_DIR}"
 
-RUN mkdir -p $NVM_DIR \
-    && curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash \
-    && . $NVM_DIR/nvm.sh \
-    && nvm install $NODE_VERSION \
-    && nvm alias default $NODE_VERSION \
-    && nvm use default \
-    && npm install --no-progress --loglevel error \
-    && npm install -g npm@11 --no-progress --loglevel error
+RUN npm install --no-progress --loglevel error
 
 ENTRYPOINT ["/bin/bash", "-c", "/opt/tak/start"]

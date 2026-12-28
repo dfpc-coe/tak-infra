@@ -13,6 +13,7 @@
 ### Pending Release
 
 - :arrow_up: Update TAK Server to `5.10-DEV-51` (prod) and `5.10-DEV-64` (staging)
+- :rocket: Install Node.js from the pinned, checksum-verified nodejs.org release instead of NVM, upgrade it from 24 to 26, and retry build-time downloads
 
 ### v2.7.1 - 2026-12-23
 
