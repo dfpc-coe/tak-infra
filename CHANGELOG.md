@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+### v2.8.0 - 2026-12-28
+
 - :rocket: Run TAK Server on Graviton: the Fargate task is `ARM64` and the image is built for `linux/arm64`. Deploy the image and the service stack from the same commit
 - :arrow_up: Update TAK Server to `5.10-DEV-51` (prod) and `5.10-DEV-64` (staging)
 - :rocket: Install Node.js from the pinned, checksum-verified nodejs.org release (x64 or arm64) instead of NVM, upgrade it from 24 to 26, and retry build-time downloads
