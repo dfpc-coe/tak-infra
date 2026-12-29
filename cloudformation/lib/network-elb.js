@@ -73,7 +73,7 @@ export default {
             Type: 'AWS::Logs::LogGroup',
             Properties: {
                 LogGroupName: cf.stackName,
-                RetentionInDays: 7
+                RetentionInDays: 30
             }
         },
         ELB: {

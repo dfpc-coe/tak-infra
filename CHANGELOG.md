@@ -15,6 +15,15 @@
 - :rocket: Issue and renew the Let's Encrypt certificate from a Lambda in the network stack using a DNS-01 challenge, so the TAK Server task no longer needs to reach Let's Encrypt. `HostedEmail` and `LetsencryptProdCert` move to the network stack. Build both images, then update the network stack before the service stack
 - :rocket: Remove certbot, cron and the port 80 listener, target group and security group rules that only served the HTTP-01 challenge
 
+### v2.11.0 - 2026-12-29
+
+- :rocket: Move `watchdog.sh` back into this repository instead of downloading it from a gist at image build
+- :rocket: The root CA private key is only written to disk while a certificate has to be signed and is removed again before TAK Server starts
+- :bug: `start` now exits when Secrets Manager cannot be read, or when a root CA is on disk but not in Secrets Manager, instead of generating or re-uploading a CA
+- :rocket: Enable rotation of the network-stack KMS key
+- :rocket: Keep TAK Server task logs for 30 days
+- :rocket: Remove the `migrate` and `intermediate` templates now that the database migration is complete
+
 ### v2.10.0 - 2026-12-29
 
 - :tada: OIDC sign in grants the TAK Server admin role to a token that carries `tak_role: admin`, issued by auth-infra to members of `authentik Admins` - deploy the matching auth-infra release first
