@@ -12,6 +12,7 @@
 
 ### Pending Release
 
+- :tada: OIDC sign in grants the TAK Server admin role to a token that carries `tak_role: admin`, issued by auth-infra to members of `authentik Admins` - deploy the matching auth-infra release first
 ### v2.9.0 - 2026-12-29
 
 - :arrow_up: Update TAK Server to `5.10-DEV-55` (prod) and `5.10-DEV-68` (staging)

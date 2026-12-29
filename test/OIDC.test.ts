@@ -82,6 +82,8 @@ test('OIDC is configured from the discovery document', async (t) => {
 
     const oauth = await ws.oauth();
     assert.deepStrictEqual(oauth._attributes, {
+        adminTokenClaimName: 'tak_role',
+        adminTokenClaimValue: 'admin',
         oauthUseGroupCache: 'true',
         usernameClaim: 'preferred_username',
         groupsClaim: 'use_ldap'
@@ -144,10 +146,14 @@ test('OIDC preserves operator settings and is removed when disabled', async (t) 
     assert.strictEqual(oauth._attributes.groupsClaim, 'groups');
     assert.deepStrictEqual(oauth.authServer.map((s: any) => s._attributes.name), ['Authentik', 'Other']);
     assert.deepStrictEqual(Object.keys(oauth), ['_attributes', 'authServer', 'openIdDiscoveryConfiguration']);
+    assert.strictEqual(oauth._attributes.adminTokenClaimName, 'tak_role');
+    assert.strictEqual(oauth._attributes.adminTokenClaimValue, 'admin');
 
     await ws.run();
 
     oauth = await ws.oauth();
     assert.strictEqual(oauth.authServer._attributes.name, 'Other');
     assert.strictEqual(oauth.openIdDiscoveryConfiguration._attributes.name, 'Disco');
+    assert.strictEqual(oauth._attributes.adminTokenClaimName, undefined);
+    assert.strictEqual(oauth._attributes.adminTokenClaimValue, undefined);
 });

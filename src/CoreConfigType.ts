@@ -218,6 +218,8 @@ const Auth = Type.Object({
             writeGroupSuffix: Type.Optional(Type.String({ default: "_WRITE" })),
             groupsClaim: Type.Optional(Type.String({ default: "groups" })),
             usernameClaim: Type.Optional(Type.String()),
+            adminTokenClaimName: Type.Optional(Type.String()),
+            adminTokenClaimValue: Type.Optional(Type.String()),
             scopeClaim: Type.Optional(Type.String({ default: "scope" })),
             webtakScope: Type.Optional(Type.String()),
             groupprefix: Type.Optional(Type.String({ default: "" })),

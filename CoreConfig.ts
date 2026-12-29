@@ -49,6 +49,8 @@ type OIDCMetadata = {
 };
 
 const OIDC_SERVER_NAME = 'Authentik';
+const OIDC_ADMIN_CLAIM = 'tak_role';
+const OIDC_ADMIN_VALUE = 'admin';
 
 const INITIAL_CORE_CONFIG_SENTINEL = '__TAK_INFRA_INITIAL_CORECONFIG_NOT_SET__';
 
@@ -394,6 +396,12 @@ async function applyOIDCConfiguration(coreConfig: Static<typeof CoreConfigType>,
         if (server) {
             console.log('ok - TAK Server - OIDC disabled - Removing sign in configuration');
             setAuthServers(oauth, others);
+
+            const attributes = ensureAttributes(oauth);
+            if (attributes.adminTokenClaimName === OIDC_ADMIN_CLAIM) {
+                delete attributes.adminTokenClaimName;
+                delete attributes.adminTokenClaimValue;
+            }
         }
 
         return;
@@ -434,7 +442,10 @@ async function applyOIDCConfiguration(coreConfig: Static<typeof CoreConfigType>,
     }
 
     // groupsClaim names a claim that is never issued so that TAK Server resolves groups through LDAP
-    setAttributes(oauth, {}, {
+    setAttributes(oauth, {
+        adminTokenClaimName: OIDC_ADMIN_CLAIM,
+        adminTokenClaimValue: OIDC_ADMIN_VALUE
+    }, {
         oauthUseGroupCache: true,
         usernameClaim: 'preferred_username',
         groupsClaim: 'use_ldap'
