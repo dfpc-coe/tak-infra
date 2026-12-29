@@ -159,6 +159,7 @@ const Auth = Type.Object({
         x509useGroupCacheRequiresActiveGroup: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCacheRequiresExtKeyUsage: Type.Optional(Type.Boolean({ default: true })),
         x509checkRevocation: Type.Optional(Type.Boolean({ default: false })),
+        x509requireCertInDb: Type.Optional(Type.Boolean({ default: false })),
         x509tokenAuth: Type.Optional(Type.Boolean({ default: false })),
         x509assignAdminAllGroups: Type.Optional(Type.Boolean({ default: true })),
     })),

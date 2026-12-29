@@ -278,6 +278,7 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
     existingConfig.Configuration.certificateSigning.TAKServerCAConfig._attributes.validityDays = '730';
     existingConfig.Configuration.security.tls._attributes.context = 'TLSv1.3';
     existingConfig.Configuration.auth.ldap._attributes.updateinterval = '15';
+    delete existingConfig.Configuration.auth._attributes.x509requireCertInDb;
     existingConfig.Configuration.network.connector.find((c: any) => c._attributes._name === 'https')._attributes.enableNonAdminUI = 'true';
 
     // Server written sections in shapes that do not match the TypeBox schema
@@ -329,6 +330,7 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
     assert.strictEqual(coreConfig.Configuration.auth.ldap._attributes.updateinterval, '15');
     assert.strictEqual(coreConfig.Configuration.auth.ldap._attributes.url, REQUIRED_ENV.LDAP_SECURE_URL);
     assert.strictEqual(coreConfig.Configuration.auth.ldap.filtergroup._text, 'ops');
+    assert.strictEqual(String(coreConfig.Configuration.auth._attributes.x509requireCertInDb), 'true');
     assert.strictEqual(coreConfig.Configuration.federation['federation-outgoing']._attributes.address, 'peer.example.org');
 
     const httpsConnector = coreConfig.Configuration.network.connector.find((c: any) => c._attributes._name === 'https');

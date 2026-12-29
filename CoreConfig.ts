@@ -289,6 +289,9 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
 
     configuration.auth ??= {};
     const auth = configuration.auth as XmlObject;
+    setAttributes(auth, {
+        x509requireCertInDb: true
+    });
     auth.ldap ??= {};
     setAttributes(auth.ldap as XmlObject, {
         url: opts.ldap.secureUrl,

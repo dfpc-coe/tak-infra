@@ -295,6 +295,9 @@ npx tsx CoreConfig.ts
 java -jar /opt/tak/db-utils/SchemaManager.jar validate
 java -jar /opt/tak/db-utils/SchemaManager.jar upgrade
 
+echo "ok - TAK Server - Registering Admin Client Certificate"
+npx tsx AdminCert.ts "/opt/tak/certs/files/${AdminCertName}.pem" "${AdminCertName}"
+
 echo "ok - TAK Server - Starting server"
 /opt/tak/configureInDocker.sh init &
 
