@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+- :arrow_up: Update TAK Server to `5.10-DEV-55` (prod) and `5.10-DEV-68` (staging)
+- :rocket: Set `x509requireCertInDb="true"` in CoreConfig so a client certificate that TAK Server did not record at enrollment is refused
+- :rocket: Record the stack admin client certificate in the TAK Server database at startup so it keeps working with `x509requireCertInDb`
+
 ### v2.8.0 - 2026-12-28
 
 - :rocket: Run TAK Server on Graviton: the Fargate task is `ARM64` and the image is built for `linux/arm64`. Deploy the image and the service stack from the same commit

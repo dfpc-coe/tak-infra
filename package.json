@@ -5,7 +5,7 @@
     "version": "2.8.0",
     "description": "CloudFormation managed infrastructure for TAK Server",
     "scripts": {
-        "lint": "oxlint --type-aware CoreConfig.ts cloudformation/ src/ test/",
+        "lint": "oxlint --type-aware CoreConfig.ts AdminCert.ts cloudformation/ src/ test/",
         "build": "node ./bin/build.js",
         "check": "tsc --noEmit",
         "test": "c8 --reporter=lcov --reporter html tsx --test test/*.ts"
@@ -27,12 +27,14 @@
         "@openaddresses/cloudfriend": "^7.0.0",
         "@sinclair/typebox": "^0.34.33",
         "@tak-ps/xml-js": "^3.0.0",
-        "jks-js": "^1.1.4"
+        "jks-js": "^1.1.4",
+        "pg": "^8.23.1"
     },
     "devDependencies": {
         "@openaddresses/batch-alarms": "^5.0.4",
         "@openaddresses/deploy": "^10.0.0",
         "@types/node": "^26.0.0",
+        "@types/pg": "^8.23.1",
         "c8": "^12.0.0",
         "oxlint": "^1.99.0",
         "oxlint-tsgolint": "~7.1.2000",
