@@ -2,7 +2,7 @@ ARG TAK_RELEASE=prod
 
 FROM eclipse-temurin:25-jammy AS base
 RUN apt update \
-    && apt-get install -y cron emacs-nox net-tools vim certbot curl libxml2-utils unzip awscli libatomic1
+    && apt-get install -y emacs-nox net-tools vim curl libxml2-utils unzip awscli libatomic1
 
 ENV NODE_VERSION=26.15.1
 ENV NODE_SHA256_X64=1866b4e5a0116e006cdffd40c32980429760613406df18fa5e8900efd0a662cd
@@ -24,7 +24,6 @@ WORKDIR $HOME
 COPY ./ $HOME/
 COPY ./conf/ /opt/tak-conf/
 
-EXPOSE 80
 EXPOSE 443
 EXPOSE 8443
 EXPOSE 8446

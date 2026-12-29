@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+- :rocket: Issue and renew the Let's Encrypt certificate from a Lambda in the network stack using a DNS-01 challenge, so the TAK Server task no longer needs to reach Let's Encrypt. `HostedEmail` and `LetsencryptProdCert` move to the network stack. Build both images, then update the network stack before the service stack
+- :rocket: Remove certbot, cron and the port 80 listener, target group and security group rules that only served the HTTP-01 challenge
+
 ### v2.11.0 - 2026-12-29
 
 - :rocket: Move `watchdog.sh` back into this repository instead of downloading it from a gist at image build

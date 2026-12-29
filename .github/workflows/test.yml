@@ -29,3 +29,11 @@ jobs:
 
       - name: Test
         run: npm test
+
+      - name: Let's Encrypt Lambda
+        working-directory: tasks/letsencrypt
+        run: |
+          npm install
+          npm run lint
+          npm run check
+          npm test

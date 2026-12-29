@@ -1,21 +1,21 @@
 #!/bin/bash
 #
-# Convert the LetsEncrypt cert for HostedDomain into the keystore used by the TAK Server connectors
+# Convert the LetsEncrypt private key & certificate chain (PEM on stdin) into the keystore used by the TAK Server connectors
 #
 
 set -euo pipefail
 
-LIVE="/etc/letsencrypt/live/${HostedDomain}"
 DEST="/opt/tak/certs/files/${HostedDomain}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "${TMP}"' EXIT
 
 mkdir -p "${DEST}"
 
+cat > "${TMP}/bundle.pem"
+
 openssl pkcs12 \
     -export \
-    -in "${LIVE}/fullchain.pem" \
-    -inkey "${LIVE}/privkey.pem" \
+    -in "${TMP}/bundle.pem" \
     -out "${TMP}/letsencrypt.p12" \
     -name "${HostedDomain}" \
     -password "pass:atakatak"

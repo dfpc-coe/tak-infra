@@ -39,14 +39,6 @@ if [ -d "/opt/tak/certs/files/" ]; then
     mkdir -p "/opt/tak/certs/files/"
 fi
 
-# Attempt to restore Certbot Cronjob or save it, if it exists
-echo "ok - Certbot - Restoring cronjob"
-if [ ! -e "/etc/cron.d/certbot" ]; then
-    cp /etc/letsencrypt/certbot.cron /etc/cron.d/certbot || true
-else
-    cp /etc/cron.d/certbot /etc/letsencrypt/certbot.cron || true
-fi
-
 cd /opt/tak/certs
 
 mkdir -p "/opt/tak/certs/files/${HostedDomain}/" || true
@@ -244,36 +236,17 @@ rm -f /opt/tak/certs/files/ca-do-not-share.key /opt/tak/certs/files/root-ca-do-n
 
 # Always rebuild the TAK keystore from the current LetsEncrypt cert so renewals are picked up
 # If no LetsEncrypt certs exist, use the self-signed ones
-if [ -d "/etc/letsencrypt/live/${HostedDomain}" ]; then
+LETSENCRYPT_CERT=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/letsencrypt/cert --query SecretString --output text 2> /dev/null) || true
+
+if [[ -n "${LETSENCRYPT_CERT}" ]]; then
     echo "ok - TAK Server - Converting LetsEncrypt certs to TAK format"
-    /opt/tak/letsencrypt-to-jks.sh || echo "not ok - TAK Server - LetsEncrypt cert conversion failed"
+    /opt/tak/letsencrypt-to-jks.sh <<< "${LETSENCRYPT_CERT}" || echo "not ok - TAK Server - LetsEncrypt cert conversion failed"
 fi
 
 if [ ! -f "/opt/tak/certs/files/${HostedDomain}/letsencrypt.jks" ]; then
     echo "ok - TAK Server - Using self-signed certs instead of LetsEncrypt certs"
     cp /opt/tak/certs/files/takserver.jks /opt/tak/certs/files/${HostedDomain}/letsencrypt.jks || true
 fi
-
-# cron does not pass the container environment to the certbot deploy hook
-for name in PATH JAVA_HOME HostedDomain ECS_Cluster_Name ECS_Service_Name $(compgen -e | grep -E '^(AWS_|ECS_CONTAINER_METADATA_URI)'); do
-    if [[ -n "${!name:-}" ]]; then
-        printf 'export %s=%q\n' "${name}" "${!name}"
-    fi
-done > /opt/tak/letsencrypt-env
-chmod 600 /opt/tak/letsencrypt-env
-
-# Remove renewals for domains this server is no longer hosted on
-for renewal in /etc/letsencrypt/renewal/*.conf; do
-    [ -f "${renewal}" ] || continue
-    name="$(basename "${renewal}" .conf)"
-    if [ "${name}" != "${HostedDomain}" ]; then
-        echo "ok - Certbot - Removing stale renewal for ${name}"
-        certbot delete --cert-name "${name}" --non-interactive || echo "not ok - Certbot - Failed to remove stale renewal for ${name}"
-    fi
-done
-
-# Request LetsEncrypt certs in background
-/opt/tak/letsencrypt-request-cert.sh &
 
 if [[ -n "${LDAP_SECURE_URL:-}" ]] && [[ -n "${LDAP_SERVICE_USER:-}" ]] && [[ -n "${LDAP_SERVICE_USER_PASSWORD:-}" ]]; then
     echo "ok - LDAP - Testing Connection"
@@ -345,6 +318,4 @@ echo "ok - TAK Server - New ECS Task successfully started"
 echo "ok - Watchdog - Starting TAK Server watchdog"
 /opt/tak/watchdog.sh &
 
-# Run cron in foreground
-echo "ok - Certbot - Starting cron for certbot renewals"
-/usr/sbin/cron -f
+wait

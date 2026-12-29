@@ -39,6 +39,7 @@ process.env.TAK_RELEASE = process.env.TAK_RELEASE || [...releases][0];
 await login();
 console.error(`ok - building containers (${process.env.TAK_RELEASE} TAK Server release)`);
 await tak();
+await letsencrypt();
 
 function login() {
     console.error('ok - logging in')
@@ -70,6 +71,24 @@ function tak() {
         const $ = CP.exec([
             'docker build . --platform linux/arm64 --build-arg TAK_RELEASE=$\{TAK_RELEASE\} -t takserver',
             ...images.map((image) => `docker tag takserver:latest "${image}" && docker push "${image}"`)
+        ].join(' && '), (err) => {
+            if (err) return reject(err);
+            return resolve();
+        });
+
+        $.stdout.pipe(process.stdout);
+        $.stderr.pipe(process.stderr);
+    });
+}
+
+function letsencrypt() {
+    const images = environments
+        .map((environment) => `$\{AWS_ACCOUNT_ID\}.dkr.ecr.$\{AWS_REGION\}.amazonaws.com/tak-vpc-${environment}-takserver:letsencrypt-$\{GITSHA\}`);
+
+    return new Promise((resolve, reject) => {
+        const $ = CP.exec([
+            'docker build ./tasks/letsencrypt --platform linux/arm64 --provenance=false -t takserver-letsencrypt',
+            ...images.map((image) => `docker tag takserver-letsencrypt:latest "${image}" && docker push "${image}"`)
         ].join(' && '), (err) => {
             if (err) return reject(err);
             return resolve();
