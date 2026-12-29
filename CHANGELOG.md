@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+### v2.12.0 - 2026-12-29
+
+- :arrow_up: Update TAK Server to `5.10-DEV-57` (prod) and `5.10-DEV-70` (staging), which publish CloudWatch metrics again and log HTTP access durations in milliseconds
 - :rocket: Issue and renew the Let's Encrypt certificate from a Lambda in the network stack using a DNS-01 challenge, so the TAK Server task no longer needs to reach Let's Encrypt. `HostedEmail` and `LetsencryptProdCert` move to the network stack. Build both images, then update the network stack before the service stack
 - :rocket: Remove certbot, cron and the port 80 listener, target group and security group rules that only served the HTTP-01 challenge
 
