@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+### v2.9.0 - 2026-12-29
+
 - :arrow_up: Update TAK Server to `5.10-DEV-55` (prod) and `5.10-DEV-68` (staging)
 - :rocket: Set `x509requireCertInDb="true"` in CoreConfig so a client certificate that TAK Server did not record at enrollment is refused
 - :rocket: Record the stack admin client certificate in the TAK Server database at startup so it keeps working with `x509requireCertInDb`
