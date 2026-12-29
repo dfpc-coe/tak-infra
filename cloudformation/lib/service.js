@@ -33,16 +33,6 @@ export default {
             Type: 'String',
             Default: 'TAK-Unit'
         },
-        HostedEmail: {
-            Description: 'Hosted Email',
-            Type: 'String'
-        },
-        LetsencryptProdCert: {
-            Description: 'Issue Let\'s Encryp Production Certificate?',
-            Type: 'String',
-            AllowedValues: ['true', 'false'],
-            Default: 'false'
-        },
         RetentionCotDays: {
             Description: 'Days to retain CoT and GeoChat messages',
             Type: 'Number',
@@ -81,18 +71,6 @@ export default {
                 }],
                 LoadBalancerArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-elb'])),
                 Port: 443,
-                Protocol: 'TCP'
-            }
-        },
-        Listener80: {
-            Type: 'AWS::ElasticLoadBalancingV2::Listener',
-            Properties: {
-                DefaultActions: [{
-                    Type: 'forward',
-                    TargetGroupArn: cf.ref('TargetGroup80')
-                }],
-                LoadBalancerArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-elb'])),
-                Port: 80,
                 Protocol: 'TCP'
             }
         },
@@ -155,22 +133,6 @@ export default {
                 HealthCheckEnabled: true,
                 HealthCheckIntervalSeconds: 30,
                 HealthCheckPort: 8443,
-                HealthCheckProtocol: 'TCP',
-                HealthCheckTimeoutSeconds: 10,
-                HealthyThresholdCount: 2
-            }
-        },
-        TargetGroup80: {
-            Type: 'AWS::ElasticLoadBalancingV2::TargetGroup',
-            Properties: {
-                Port: 80,
-                Protocol: 'TCP',
-                TargetType: 'ip',
-                VpcId: cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-vpc'])),
-
-                HealthCheckEnabled: true,
-                HealthCheckIntervalSeconds: 30,
-                HealthCheckPort: 8446,
                 HealthCheckProtocol: 'TCP',
                 HealthCheckTimeoutSeconds: 10,
                 HealthyThresholdCount: 2
@@ -250,12 +212,6 @@ export default {
                         AccessPointArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files-ap-certs']))
                     }
                 },{
-                    Name: cf.join([cf.stackName, '-letsencrypt']),
-                    S3FilesVolumeConfiguration: {
-                        FileSystemArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files'])),
-                        AccessPointArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files-ap-letsencrypt']))
-                    }
-                },{
                     Name: cf.join([cf.stackName, '-coreconfig']),
                     S3FilesVolumeConfiguration: {
                         FileSystemArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files'])),
@@ -269,16 +225,11 @@ export default {
                         ContainerPath: '/opt/tak/certs/files',
                         SourceVolume: cf.join([cf.stackName, '-tak'])
                     },{
-                        ContainerPath: '/etc/letsencrypt',
-                        SourceVolume: cf.join([cf.stackName, '-letsencrypt'])
-                    },{
                         ContainerPath: '/opt/tak/config-persist',
                         SourceVolume: cf.join([cf.stackName, '-coreconfig'])
                     }],
                     PortMappings: [{
                         ContainerPort: 8443
-                    },{
-                        ContainerPort: 80
                     },{
                         ContainerPort: 8446
                     },{
@@ -308,20 +259,8 @@ export default {
                         Name: 'CoreConfigDirectory',
                         Value: '/opt/tak/config-persist'
                     },{
-                        Name: 'HostedEmail',
-                        Value: cf.ref('HostedEmail')
-                    },{
                         Name: 'HostedDomain',
                         Value: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-hosted'])),
-                    },{
-                        Name: 'LetsencryptProdCert',
-                        Value: cf.ref('LetsencryptProdCert')
-                    },{
-                        Name: 'ECS_Cluster_Name',
-                        Value: cf.join(['tak-vpc-', cf.ref('Environment')])
-                    },{
-                        Name: 'ECS_Service_Name',
-                        Value: cf.stackName
                     },{
                         Name: 'PostgresURL',
                         Value: cf.join(['postgresql://', cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-db-endpoint'])), ':5432/takserver'])
@@ -477,14 +416,6 @@ export default {
                             Resource: [
                                 cf.join(['arn:', cf.partition, ':s3:::', cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files-bucket']))])
                             ]
-                        },{
-                            Effect: 'Allow',
-                            Action: [
-                                'ecs:UpdateService'
-                            ],
-                            Resource: [
-                                cf.join(['arn:', cf.partition, ':ecs:', cf.region, ':', cf.accountId, ':service/tak-vpc-', cf.ref('Environment'), '/', cf.stackName])
-                            ]
                         }]
                     }
                 }]
@@ -561,7 +492,7 @@ export default {
         },
         Service: {
             Type: 'AWS::ECS::Service',
-            DependsOn: ['Listener443', 'Listener80', 'Listener8443', 'Listener8446', 'Listener8089', 'Listener9001'],
+            DependsOn: ['Listener443', 'Listener8443', 'Listener8446', 'Listener8089', 'Listener9001'],
             Properties: {
                 ServiceName: cf.stackName,
                 Cluster: cf.join(['tak-vpc-', cf.ref('Environment')]),
@@ -587,10 +518,6 @@ export default {
                     ContainerName: 'api',
                     ContainerPort: 8443,
                     TargetGroupArn: cf.ref('TargetGroup8443')
-                },{
-                    ContainerName: 'api',
-                    ContainerPort: 80,
-                    TargetGroupArn: cf.ref('TargetGroup80')
                 },{
                     ContainerName: 'api',
                     ContainerPort: 8446,

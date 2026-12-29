@@ -4,6 +4,7 @@
  cloudformation/
  node_modules/
  oas/
+ tasks/
  .deploy
  upload
  docker-compose.yml

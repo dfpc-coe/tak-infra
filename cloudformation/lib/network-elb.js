@@ -52,12 +52,6 @@ export default {
                     Description: 'ELB Traffic',
                     SourceSecurityGroupId: cf.ref('ELBSecurityGroup'),
                     IpProtocol: 'tcp',
-                    FromPort: 80,
-                    ToPort: 80
-                },{
-                    Description: 'ELB Traffic',
-                    SourceSecurityGroupId: cf.ref('ELBSecurityGroup'),
-                    IpProtocol: 'tcp',
                     FromPort: 8446,
                     ToPort: 8446
                 },{
@@ -109,11 +103,6 @@ export default {
                     IpProtocol: 'tcp',
                     FromPort: 443,
                     ToPort: 443
-                },{
-                    CidrIp: '0.0.0.0/0',
-                    IpProtocol: 'tcp',
-                    FromPort: 80,
-                    ToPort: 80
                 },{
                     CidrIp: '0.0.0.0/0',
                     IpProtocol: 'tcp',

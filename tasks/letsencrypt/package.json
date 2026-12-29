@@ -1,0 +1,31 @@
+{
+    "name": "@tak-ps/tak-infra-letsencrypt",
+    "type": "module",
+    "private": true,
+    "version": "1.0.0",
+    "description": "Issue and renew the TAK Server Let's Encrypt certificate",
+    "scripts": {
+        "lint": "oxlint --type-aware index.ts lib.ts test/",
+        "build": "tsc --build",
+        "check": "tsc --noEmit",
+        "test": "tsx --test test/*.ts"
+    },
+    "engines": {
+        "node": ">= 22"
+    },
+    "license": "ISC",
+    "dependencies": {
+        "@aws-sdk/client-ecs": "^3.0.0",
+        "@aws-sdk/client-route-53": "^3.0.0",
+        "@aws-sdk/client-secrets-manager": "^3.0.0",
+        "acme-client": "^5.4.0"
+    },
+    "devDependencies": {
+        "@types/aws-lambda": "^8.10.0",
+        "@types/node": "^26.0.0",
+        "oxlint": "^1.99.0",
+        "oxlint-tsgolint": "~7.1.2000",
+        "tsx": "^4.20.6",
+        "typescript": "^7.1.2"
+    }
+}

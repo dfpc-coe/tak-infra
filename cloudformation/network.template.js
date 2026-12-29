@@ -4,12 +4,13 @@ import DB from './lib/network-db.js';
 import Alarms from './lib/network-alarms.js';
 import KMS from './lib/network-kms.js';
 import ELB from './lib/network-elb.js';
+import LetsEncrypt from './lib/network-letsencrypt.js';
 import {
    RDS as RDSAlarms
 } from '@openaddresses/batch-alarms';
 
 export default cf.merge(
-    DB, KMS, Alarms, ELB, S3,
+    DB, KMS, Alarms, ELB, S3, LetsEncrypt,
     {
         Description: 'Template for @tak-ps/tak-infra',
         Parameters: {

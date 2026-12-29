@@ -27,7 +27,7 @@ npm install
 
 ### 3. Building Docker Images & Pushing to ECR
 
-An script to build docker images and publish them to your ECR is provided and can be run using:
+An script to build the TAK Server and Let's Encrypt Lambda images and publish them to your ECR is provided and can be run using:
 
 ```
 npm run build
@@ -104,12 +104,33 @@ Intervals, thresholds and the API URL can be tuned through `WATCHDOG_*` environm
 `./watchdog.sh --help`. Run `./watchdog.sh --once` inside the task (ECS Exec) to evaluate every check once and
 exit non-zero if any fails; add `--notify` to also publish the failures.
 
+#### Let's Encrypt
+
+The certificate served on ports 443, 8443 and 8446 is issued by the `<network-stack>-letsencrypt` Lambda, not by
+the TAK Server task, so the task needs no route to Let's Encrypt. The function proves control of the hosted
+domain with a DNS-01 challenge in the Route 53 hosted zone, stores the private key and certificate chain in the
+`<network-stack>/letsencrypt/cert` secret and forces a new deployment of the service. On startup the task
+converts that secret into the connector keystore; until a certificate exists it serves the TAK Server
+certificate instead.
+
+The function runs when the network stack is created, when `SubdomainPrefix` or `LetsencryptProdCert` change, and
+once a day, and renews when the stored certificate has under 30 days left. `HostedEmail` and
+`LetsencryptProdCert` are network-stack parameters. To issue a new certificate immediately:
+
+```sh
+aws lambda invoke --function-name <network-stack>-letsencrypt \
+    --cli-binary-format raw-in-base64-out --payload '{"force":true}' /dev/stdout
+```
+
+A failed issuance never fails the stack deploy: the error is written to the function's log group and the
+daily run tries again.
+
 #### Persistent files: S3 Files
 
-Persistent TAK Server files (`/opt/tak/certs/files`, `/etc/letsencrypt` and the canonical `CoreConfig.xml`)
+Persistent TAK Server files (`/opt/tak/certs/files` and the canonical `CoreConfig.xml`)
 live on an [Amazon S3 Files](https://aws.amazon.com/s3/features/files/) file system created by the network
-stack and backed by the `<network-stack>-files-<account>-<region>` bucket. The service mounts it through three
-access points, which map to the `certs/`, `letsencrypt/` and `config/` prefixes in that bucket.
+stack and backed by the `<network-stack>-files-<account>-<region>` bucket. The service mounts it through two
+access points, which map to the `certs/` and `config/` prefixes in that bucket.
 
 S3 Files keeps the bucket and the file system in sync in both directions, so operators can read or replace
 `config/CoreConfig.xml` directly in S3 without mounting anything. Writes from the running server are exported to
