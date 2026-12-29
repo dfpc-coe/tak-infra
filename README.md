@@ -72,12 +72,11 @@ for an entry managed by hand. Set `useTakServerLoginPage="true"` on `<oauth>` to
 
 #### Watchdog
 
-`start` launches `watchdog.sh` next to TAK Server. The script is maintained in the
-[tak-infra-watchdog gist](https://gist.github.com/ingalls/cd7b10d1de0d24fba1a32262869c492c) and copied into the image at build time, so it can also be installed as a
-systemd service on a standalone Ubuntu or Rocky TAK Server:
+`start` launches `watchdog.sh` next to TAK Server. The script lives in this repository and is copied into the image
+at build time. It can also be installed as a systemd service on a standalone Ubuntu or Rocky TAK Server:
 
 ```sh
-curl -fsSL https://gist.githubusercontent.com/ingalls/cd7b10d1de0d24fba1a32262869c492c/raw/watchdog.sh \
+curl -fsSL https://raw.githubusercontent.com/dfpc-coe/tak-infra/main/watchdog.sh \
     | sudo bash -s -- install --sns-topic-arn <arn>
 ```
 
