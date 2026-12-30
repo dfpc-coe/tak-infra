@@ -5,9 +5,11 @@
     "version": "2.15.2",
     "description": "CloudFormation managed infrastructure for TAK Server",
     "scripts": {
-        "lint": "oxlint --type-aware CoreConfig.ts AdminCert.ts cloudformation/ src/ test/",
+        "lint": "oxlint --type-aware CoreConfig.ts AdminCert.ts bin/coreconfig-schema.ts cloudformation/ src/ test/",
         "build": "node ./bin/build.js",
         "check": "tsc --noEmit",
+        "schema:generate": "tsx bin/coreconfig-schema.ts generate",
+        "schema:check": "tsx bin/coreconfig-schema.ts check",
         "test": "c8 --reporter=lcov --reporter html tsx --test test/*.ts"
     },
     "engines": {

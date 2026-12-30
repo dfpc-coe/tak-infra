@@ -13,7 +13,8 @@
     "artifacts": {
         "docker": [
             "tak-vpc-{{stack}}-takserver:{{gitsha}}",
-            "tak-vpc-{{stack}}-takserver:letsencrypt-{{gitsha}}"
+            "tak-vpc-{{stack}}-takserver:letsencrypt-{{gitsha}}",
+            "tak-vpc-{{stack}}-takserver:logs-{{gitsha}}"
         ]
     }
 }

@@ -17,6 +17,7 @@
     "exclude": [],
     "include": [
         "*.ts",
+        "bin/*.ts",
         "test/"
     ]
 }

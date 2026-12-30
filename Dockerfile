@@ -65,8 +65,10 @@ RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" 
     && rm -rf "./${TAK_DIR}/docker" \
     && cp -a "./${TAK_DIR}/tak/." ./ \
     && rm -rf "./${TAK_DIR}" \
-    && mkdir -p ./certs/files ./config-persist
+    && mkdir -p ./certs/files ./config-persist ./logs
 
 RUN npm install --no-progress --loglevel error
+
+VOLUME /opt/tak/logs
 
 ENTRYPOINT ["/bin/bash", "-c", "/opt/tak/start"]

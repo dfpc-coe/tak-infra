@@ -27,7 +27,7 @@ npm install
 
 ### 3. Building Docker Images & Pushing to ECR
 
-An script to build the TAK Server and Let's Encrypt Lambda images and publish them to your ECR is provided and can be run using:
+A script to build the TAK Server, Let's Encrypt Lambda and log shipping images and publish them to your ECR is provided and can be run using:
 
 ```
 npm run build
@@ -56,6 +56,19 @@ Everything else in the file is left untouched, so changes made out of band - by 
 Attributes that the deploy only sets on first creation (for example `validityDays` or `enableNonAdminUI`) can
 be tuned by operators without being reset. The startup script still validates the final file against the
 TAK Server XSD before launching.
+
+#### CoreConfig schema
+
+`src/CoreConfigType.ts` is generated from the TAK Server `CoreConfig.xsd`, which ships in the release zip as
+`tak/CoreConfig.xsd`. After moving to a new TAK Server version, check it and regenerate it when it has drifted:
+
+```sh
+npm run schema:check -- path/to/CoreConfig.xsd
+npm run schema:generate -- path/to/CoreConfig.xsd
+```
+
+`schema:check` lists every difference and exits non-zero when there is one. Do not edit the schema by hand; change
+`bin/coreconfig-schema.ts` instead. When the staging and production releases differ, generate from the newer one.
 
 #### OIDC Sign In
 
@@ -123,6 +136,28 @@ their state while no metric arrives, so a stopped task does not raise them.
 Intervals, thresholds and the API URL can be tuned through `WATCHDOG_*` environment variables documented in
 `./watchdog.sh --help`. Run `./watchdog.sh --once` inside the task (ECS Exec) to evaluate every check once and
 exit non-zero if any fails; add `--notify` to also publish the failures.
+
+#### TAK Server logs
+
+TAK Server writes its logs to files in `/opt/tak/logs`, not to the output of the container. A `logs` container
+in the task ([Fluent Bit](https://fluentbit.io/), built from `tasks/fluent-bit`) follows every `takserver-*.log` file
+and ships it to the network stack log group, one stream per file and task:
+
+| Stream | Contents |
+| ------ | -------- |
+| `<StackName>/api/<task>`                   | Output of the `start` script and the watchdog |
+| `<StackName>/logs/<task>`                  | Output of Fluent Bit itself |
+| `<StackName>/takserver-api/<task>`         | `takserver-api.log` |
+| `<StackName>/takserver-api-access/<task>`  | `takserver-api-access.log` |
+| `<StackName>/takserver-messaging/<task>`   | `takserver-messaging.log` |
+| `<StackName>/takserver-<name>/<task>`      | Any other `takserver-<name>.log` (config, plugins, retention, esapi, ...) |
+
+A stack trace is shipped as one event and each event carries the time TAK Server logged it. The container is
+not essential: if it stops, ECS restarts it and it resumes where it left off, and TAK Server keeps running.
+
+TAK Server compresses each log file once a day and keeps the archives for 90 days. As the logs are in CloudWatch,
+the task deletes archives (`*.log.gz`) older than 7 days every hour, so a long running task does not fill its
+disk. Set `LOG_ARCHIVE_DAYS` in the task environment to keep them for a different number of days.
 
 #### Let's Encrypt
 

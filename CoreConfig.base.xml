@@ -57,7 +57,7 @@
         <latestSA enable="true"/>
     </buffer>
     <dissemination smartRetry="false"/>
-    <certificateSigning CA="REPLACE_ME">
+    <certificateSigning CA="TAKServer">
         <certificateConfig>
             <nameEntries>
                 <nameEntry name="O" value="REPLACE_ME"/>

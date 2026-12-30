@@ -1,100 +1,340 @@
 import { Type } from '@sinclair/typebox';
 
-const NetworkConnector = Type.Object({
-    _attributes: Type.Object({
-        port: Type.Integer(),
-        _name: Type.Optional(Type.String()),
-        clientAuth: Type.Optional(Type.String({ default: "true" })),
-        keystore: Type.Optional(Type.String()),
-        keystoreFile: Type.Optional(Type.String()),
-        keystorePass: Type.Optional(Type.String()),
-        useFederationTruststore: Type.Optional(Type.Boolean({ default: false })),
-        enableAdminUI: Type.Optional(Type.Boolean({ default: true })),
-        enableWebtak: Type.Optional(Type.Boolean({ default: true })),
-        enableNonAdminUI: Type.Optional(Type.Boolean({ default: true })),
-        tls: Type.Optional(Type.Boolean({ default: true })),
-        allowBasicAuth: Type.Optional(Type.Boolean({ default: false })),
-        crlFile: Type.Optional(Type.String()),
-        truststore: Type.Optional(Type.String()),
-        truststoreFile: Type.Optional(Type.String()),
-        truststorePass: Type.Optional(Type.String()),
-        allowOrigins: Type.Optional(Type.String({ default: "" })),
-        allowMethods: Type.Optional(Type.String({ default: "POST, PUT, GET, HEAD, OPTIONS, DELETE" })),
-        allowHeaders: Type.Optional(Type.String({ default: "Accept, Access-Control-Allow-Headers, Authorization, Content-Type, Cookie, Origin, missionauthorization, X-Requested-With" })),
-        allowCredentials: Type.Optional(Type.Boolean({ default: false })),
-    }),
-    header: Type.Optional(Type.Array(Type.Object({
-        _attributes: Type.Object({
-            key: Type.String(),
-            value: Type.String()
-        })
-    })))
-})
-
 const NetworkInput = Type.Object({
     _attributes: Type.Object({
-        auth: Type.Optional(Type.String({ default: "x509" })),
+        auth: Type.Optional(Type.Union([Type.Literal("ldap"), Type.Literal("file"), Type.Literal("anonymous"), Type.Literal("x509")], { default: "x509" })),
+        authRequired: Type.Optional(Type.Boolean({ default: false })),
         _name: Type.String(),
         protocol: Type.String(),
         port: Type.Integer(),
-        coreVersion: Type.Optional(Type.Integer({ default: 2 })),
-        authRequired: Type.Optional(Type.Boolean({ default: false })),
         group: Type.Optional(Type.String()),
         iface: Type.Optional(Type.String()),
         archive: Type.Optional(Type.Boolean({ default: true })),
         anongroup: Type.Optional(Type.Boolean()),
         archiveOnly: Type.Optional(Type.Boolean({ default: false })),
         federateOnly: Type.Optional(Type.Boolean({ default: false })),
+        coreVersion: Type.Optional(Type.Integer({ default: 2 })),
         syncCacheRetentionSeconds: Type.Optional(Type.Integer({ default: 3600 })),
         maxMessageReadSizeBytes: Type.Optional(Type.Integer({ default: 2048 })),
         coreVersion2TlsVersions: Type.Optional(Type.String({ default: "TLSv1.2,TLSv1.3" })),
         federated: Type.Optional(Type.Boolean({ default: true })),
         binaryPayloadWebsocketOnly: Type.Optional(Type.Boolean({ default: false })),
-        quicConnectionTimeoutSeconds: Type.Optional(Type.Integer({ default: 90 })),
+        quicConnectionTimeoutSeconds: Type.Optional(Type.Integer({ default: 30 })),
         takServerHost: Type.Optional(Type.String()),
     }),
-    filtergroup: Type.Optional(Type.Array(Type.String())),
-    filter: Type.Optional(Type.Any())
+    filtergroup: Type.Optional(Type.Array(Type.Object({
+        _text: Type.String()
+    }))),
+    filter: Type.Optional(Type.Object({
+        thumbnail: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+                pixels: Type.Optional(Type.Integer({ default: 10 })),
+            }))
+        })),
+        urladd: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                thumburl: Type.Optional(Type.Boolean({ default: false })),
+                fullurl: Type.Optional(Type.Boolean({ default: true })),
+                script: Type.Optional(Type.String({ default: "/Marti/loadImage.jsp" })),
+                vidscript: Type.Optional(Type.String({ default: "/Marti/videoclip.jsp" })),
+                host: Type.Optional(Type.String()),
+                overwriteurl: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        flowtag: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                text: Type.Optional(Type.String({ default: "" })),
+            }))
+        })),
+        streamingbroker: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        dropfilter: Type.Optional(Type.Object({
+            typefilter: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    type: Type.Optional(Type.String()),
+                    detail: Type.Optional(Type.String()),
+                    threshold: Type.Optional(Type.Integer({ default: 30 })),
+                }))
+            })))
+        })),
+        injectionfilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+            })),
+            uidInject: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    uid: Type.Optional(Type.String()),
+                    toInject: Type.Optional(Type.String()),
+                }))
+            })))
+        })),
+        scrubber: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                action: Type.Optional(Type.String({ default: "drop" })),
+            }))
+        })),
+        geospatialFilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                minAltitude: Type.Optional(Type.Number()),
+                maxAltitude: Type.Optional(Type.Number()),
+                filterTAKClients: Type.Optional(Type.Boolean({ default: false })),
+            })),
+            boundingBox: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    minLongitude: Type.Optional(Type.Number()),
+                    minLatitude: Type.Optional(Type.Number()),
+                    maxLongitude: Type.Optional(Type.Number()),
+                    maxLatitude: Type.Optional(Type.Number()),
+                    minAltitude: Type.Optional(Type.Number()),
+                    maxAltitude: Type.Optional(Type.Number()),
+                }))
+            })))
+        })),
+        qos: Type.Optional(Type.Object({
+            deliveryRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: true })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            readRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            dosRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                    intervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
+                })),
+                dosLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        messageLimitPerInterval: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            }))
+        })),
+        "contact-api": Type.Optional(Type.Array(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                groupName: Type.Optional(Type.String({ default: "" })),
+                writeOnly: Type.Optional(Type.Boolean({ default: true })),
+            }))
+        })))
+    }))
 })
 
 const NetworkDatafeed = Type.Object({
     _attributes: Type.Object({
-        auth: Type.Optional(Type.String({ default: "x509" })),
+        auth: Type.Optional(Type.Union([Type.Literal("ldap"), Type.Literal("file"), Type.Literal("anonymous"), Type.Literal("x509")], { default: "x509" })),
+        authRequired: Type.Optional(Type.Boolean({ default: false })),
         _name: Type.String(),
         protocol: Type.String(),
         port: Type.Integer(),
-        coreVersion: Type.Optional(Type.Integer({ default: 2 })),
-        authRequired: Type.Optional(Type.Boolean({ default: false })),
         group: Type.Optional(Type.String()),
         iface: Type.Optional(Type.String()),
         archive: Type.Optional(Type.Boolean({ default: true })),
         anongroup: Type.Optional(Type.Boolean()),
         archiveOnly: Type.Optional(Type.Boolean({ default: false })),
         federateOnly: Type.Optional(Type.Boolean({ default: false })),
+        coreVersion: Type.Optional(Type.Integer({ default: 2 })),
         syncCacheRetentionSeconds: Type.Optional(Type.Integer({ default: 3600 })),
         maxMessageReadSizeBytes: Type.Optional(Type.Integer({ default: 2048 })),
         coreVersion2TlsVersions: Type.Optional(Type.String({ default: "TLSv1.2,TLSv1.3" })),
         federated: Type.Optional(Type.Boolean({ default: true })),
         binaryPayloadWebsocketOnly: Type.Optional(Type.Boolean({ default: false })),
-        quicConnectionTimeoutSeconds: Type.Optional(Type.Integer({ default: 90 })),
+        quicConnectionTimeoutSeconds: Type.Optional(Type.Integer({ default: 30 })),
         takServerHost: Type.Optional(Type.String()),
     }),
-    uuid: Type.String(),
-    type: Type.String(),
-    tag: Type.Optional(Type.Array(Type.String())),
-    sync: Type.Boolean()
+    filtergroup: Type.Optional(Type.Array(Type.Object({
+        _text: Type.String()
+    }))),
+    filter: Type.Optional(Type.Object({
+        thumbnail: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+                pixels: Type.Optional(Type.Integer({ default: 10 })),
+            }))
+        })),
+        urladd: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                thumburl: Type.Optional(Type.Boolean({ default: false })),
+                fullurl: Type.Optional(Type.Boolean({ default: true })),
+                script: Type.Optional(Type.String({ default: "/Marti/loadImage.jsp" })),
+                vidscript: Type.Optional(Type.String({ default: "/Marti/videoclip.jsp" })),
+                host: Type.Optional(Type.String()),
+                overwriteurl: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        flowtag: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                text: Type.Optional(Type.String({ default: "" })),
+            }))
+        })),
+        streamingbroker: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        dropfilter: Type.Optional(Type.Object({
+            typefilter: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    type: Type.Optional(Type.String()),
+                    detail: Type.Optional(Type.String()),
+                    threshold: Type.Optional(Type.Integer({ default: 30 })),
+                }))
+            })))
+        })),
+        injectionfilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+            })),
+            uidInject: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    uid: Type.Optional(Type.String()),
+                    toInject: Type.Optional(Type.String()),
+                }))
+            })))
+        })),
+        scrubber: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                action: Type.Optional(Type.String({ default: "drop" })),
+            }))
+        })),
+        geospatialFilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                minAltitude: Type.Optional(Type.Number()),
+                maxAltitude: Type.Optional(Type.Number()),
+                filterTAKClients: Type.Optional(Type.Boolean({ default: false })),
+            })),
+            boundingBox: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    minLongitude: Type.Optional(Type.Number()),
+                    minLatitude: Type.Optional(Type.Number()),
+                    maxLongitude: Type.Optional(Type.Number()),
+                    maxLatitude: Type.Optional(Type.Number()),
+                    minAltitude: Type.Optional(Type.Number()),
+                    maxAltitude: Type.Optional(Type.Number()),
+                }))
+            })))
+        })),
+        qos: Type.Optional(Type.Object({
+            deliveryRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: true })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            readRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            dosRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                    intervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
+                })),
+                dosLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        messageLimitPerInterval: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            }))
+        })),
+        "contact-api": Type.Optional(Type.Array(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                groupName: Type.Optional(Type.String({ default: "" })),
+                writeOnly: Type.Optional(Type.Boolean({ default: true })),
+            }))
+        })))
+    })),
+    uuid: Type.Object({
+        _text: Type.String()
+    }),
+    type: Type.Object({
+        _text: Type.String()
+    }),
+    tag: Type.Optional(Type.Array(Type.Object({
+        _text: Type.String()
+    }))),
+    sync: Type.Object({
+        _text: Type.Boolean()
+    })
+})
+
+const NetworkConnector = Type.Object({
+    _attributes: Type.Object({
+        port: Type.Integer(),
+        tls: Type.Optional(Type.Boolean({ default: true })),
+        useFederationTruststore: Type.Optional(Type.Boolean({ default: false })),
+        clientAuth: Type.Optional(Type.String({ default: "true" })),
+        allowBasicAuth: Type.Optional(Type.Boolean({ default: false })),
+        crlFile: Type.Optional(Type.String()),
+        _name: Type.Optional(Type.String()),
+        keystore: Type.Optional(Type.String()),
+        keystoreFile: Type.Optional(Type.String()),
+        keystorePass: Type.Optional(Type.String()),
+        truststore: Type.Optional(Type.String()),
+        truststoreFile: Type.Optional(Type.String()),
+        truststorePass: Type.Optional(Type.String()),
+        enableAdminUI: Type.Optional(Type.Boolean({ default: true })),
+        enableWebtak: Type.Optional(Type.Boolean({ default: true })),
+        enableNonAdminUI: Type.Optional(Type.Boolean({ default: true })),
+        allowOrigins: Type.Optional(Type.String({ default: "" })),
+        allowMethods: Type.Optional(Type.String({ default: "POST, PUT, GET, HEAD, OPTIONS, DELETE" })),
+        allowHeaders: Type.Optional(Type.String({ default: "Accept, Access-Control-Allow-Headers, Authorization, Content-Type, Cookie, Origin, missionauthorization, X-Requested-With" })),
+        allowCredentials: Type.Optional(Type.Boolean({ default: false })),
+        maxHttpHeaderSize: Type.Optional(Type.Integer({ default: 8192 })),
+    }),
+    header: Type.Optional(Type.Array(Type.Object({
+        _attributes: Type.Object({
+            key: Type.String(),
+            value: Type.String(),
+        })
+    })))
 })
 
 const Network = Type.Object({
     _attributes: Type.Optional(Type.Object({
         multicastTTL: Type.Optional(Type.Integer({ default: 1 })),
         serverId: Type.Optional(Type.String({ default: "" })),
-        version: Type.Optional(Type.String({ default: "" })),
-        cloudwatchEnable: Type.Optional(Type.Boolean({ default: false })),
-        cloudwatchName: Type.Optional(Type.String({ default: "" })),
         enterpriseSyncSizeLimitMB: Type.Optional(Type.Integer({ default: 400 })),
         enterpriseSyncSizeUploadTimeoutMillis: Type.Optional(Type.Integer({ default: 600000 })),
         enterpriseSyncSizeDownloadTimeoutMillis: Type.Optional(Type.Integer({ default: 600000 })),
+        pluginStreamingUploadSizeLimitMB: Type.Optional(Type.Integer({ default: 10240 })),
+        pluginStreamingUploadWorkingDir: Type.Optional(Type.String({ default: "plugin-upload-workspace" })),
         missionPackageAutoExtractSizeLimitMB: Type.Optional(Type.Integer({ default: 10 })),
         httpSessionTimeoutMinutes: Type.Optional(Type.Integer({ default: 130 })),
         extWebContentDir: Type.Optional(Type.String({ default: "webcontent" })),
@@ -103,16 +343,25 @@ const Network = Type.Object({
         allowAllOrigins: Type.Optional(Type.Boolean({ default: false })),
         enableHSTS: Type.Optional(Type.Boolean({ default: true })),
         esyncEnableCache: Type.Optional(Type.Integer({ default: 0 })),
+        esyncEnableConcurrentDownloads: Type.Optional(Type.Boolean({ default: false })),
+        esyncConcurrentDownloadsBudgetMB: Type.Optional(Type.Integer({ default: 0 })),
+        esyncConcurrentDownloadsMaxSharedFileMB: Type.Optional(Type.Integer({ default: -1 })),
+        esyncConcurrentDownloadsChunkKB: Type.Optional(Type.Integer({ default: 512 })),
         esyncEnableCotFilter: Type.Optional(Type.Boolean({ default: false })),
         esyncCotFilter: Type.Optional(Type.String()),
+        version: Type.Optional(Type.String({ default: "" })),
         webCiphers: Type.Optional(Type.String({ default: "" })),
         tomcatPoolIdleToMax: Type.Optional(Type.Boolean({ default: true })),
+        tomcatMaxConnections: Type.Optional(Type.Integer({ default: 25000 })),
         tomcatMaxPool: Type.Optional(Type.Integer({ default: -1 })),
         tomcatPoolMultiplier: Type.Optional(Type.Integer({ default: 2 })),
         apiAsyncExecutorMultiplier: Type.Optional(Type.Integer({ default: 2 })),
         apiAsyncExecutorQueueSize: Type.Optional(Type.Integer({ default: 64 })),
+        prometheusEnable: Type.Optional(Type.Boolean({ default: false })),
         cloudwatchNamespace: Type.Optional(Type.String({ default: "takserver" })),
         cloudwatchMetricsBatchSize: Type.Optional(Type.Integer({ default: 20 })),
+        cloudwatchEnable: Type.Optional(Type.Boolean({ default: false })),
+        cloudwatchName: Type.Optional(Type.String({ default: "" })),
         missionCopTool: Type.Optional(Type.String({ default: "vbm" })),
         reportTimeoutSeconds: Type.Optional(Type.Integer()),
         reportTimeoutCheckIntervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
@@ -121,17 +370,129 @@ const Network = Type.Object({
         MissionDeleteRequiresOwner: Type.Optional(Type.Boolean({ default: false })),
         MissionUseGroupsForContents: Type.Optional(Type.Boolean({ default: false })),
         MissionAllowGroupChange: Type.Optional(Type.Boolean({ default: false })),
-        MissionStrictUidMissionMembership: Type.Optional(Type.Boolean({ default: true })),
+        MissionStrictUidMissionMembership: Type.Optional(Type.Boolean({ default: false })),
         MissionBrokerUidAddsFromApi: Type.Optional(Type.Boolean({ default: true })),
+        disableBroadcastMapItems: Type.Optional(Type.Boolean({ default: false })),
+        disableBroadcastDataPackages: Type.Optional(Type.Boolean({ default: false })),
+        setServerTime: Type.Optional(Type.Boolean({ default: true })),
+        geoidResource: Type.Optional(Type.String({ default: "WW15MGH.DAC" })),
     })),
-    input: Type.Optional(Type.Union([
-        NetworkInput,
-        Type.Array(NetworkInput)
-    ])),
-    datafeed: Type.Optional(Type.Union([
-        NetworkDatafeed,
-        Type.Array(NetworkDatafeed)
-    ])),
+    filter: Type.Optional(Type.Object({
+        thumbnail: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+                pixels: Type.Optional(Type.Integer({ default: 10 })),
+            }))
+        })),
+        urladd: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                thumburl: Type.Optional(Type.Boolean({ default: false })),
+                fullurl: Type.Optional(Type.Boolean({ default: true })),
+                script: Type.Optional(Type.String({ default: "/Marti/loadImage.jsp" })),
+                vidscript: Type.Optional(Type.String({ default: "/Marti/videoclip.jsp" })),
+                host: Type.Optional(Type.String()),
+                overwriteurl: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        flowtag: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                text: Type.Optional(Type.String({ default: "" })),
+            }))
+        })),
+        streamingbroker: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: false })),
+            }))
+        })),
+        dropfilter: Type.Optional(Type.Object({
+            typefilter: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    type: Type.Optional(Type.String()),
+                    detail: Type.Optional(Type.String()),
+                    threshold: Type.Optional(Type.Integer({ default: 30 })),
+                }))
+            })))
+        })),
+        injectionfilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+            })),
+            uidInject: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    uid: Type.Optional(Type.String()),
+                    toInject: Type.Optional(Type.String()),
+                }))
+            })))
+        })),
+        scrubber: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                enable: Type.Optional(Type.Boolean({ default: true })),
+                action: Type.Optional(Type.String({ default: "drop" })),
+            }))
+        })),
+        geospatialFilter: Type.Optional(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                minAltitude: Type.Optional(Type.Number()),
+                maxAltitude: Type.Optional(Type.Number()),
+                filterTAKClients: Type.Optional(Type.Boolean({ default: false })),
+            })),
+            boundingBox: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    minLongitude: Type.Optional(Type.Number()),
+                    minLatitude: Type.Optional(Type.Number()),
+                    maxLongitude: Type.Optional(Type.Number()),
+                    maxLatitude: Type.Optional(Type.Number()),
+                    minAltitude: Type.Optional(Type.Number()),
+                    maxAltitude: Type.Optional(Type.Number()),
+                }))
+            })))
+        })),
+        qos: Type.Optional(Type.Object({
+            deliveryRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: true })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            readRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                })),
+                rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            })),
+            dosRateLimiter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enabled: Type.Optional(Type.Boolean({ default: false })),
+                    intervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
+                })),
+                dosLimitRule: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        clientThresholdCount: Type.Optional(Type.Integer()),
+                        messageLimitPerInterval: Type.Optional(Type.Integer()),
+                    }))
+                })))
+            }))
+        })),
+        "contact-api": Type.Optional(Type.Array(Type.Object({
+            _attributes: Type.Optional(Type.Object({
+                groupName: Type.Optional(Type.String({ default: "" })),
+                writeOnly: Type.Optional(Type.Boolean({ default: true })),
+            }))
+        })))
+    })),
+    input: Type.Optional(Type.Union([NetworkInput, Type.Array(NetworkInput)])),
+    datafeed: Type.Optional(Type.Union([NetworkDatafeed, Type.Array(NetworkDatafeed)])),
     connector: Type.Optional(Type.Union([NetworkConnector, Type.Array(NetworkConnector)])),
     announce: Type.Optional(Type.Object({
         _attributes: Type.Optional(Type.Object({
@@ -146,6 +507,13 @@ const Network = Type.Object({
     }))
 })
 
+const Cookie = Type.Object({
+    _attributes: Type.Optional(Type.Object({
+        customDomainEnabled: Type.Optional(Type.Boolean({ default: false })),
+        customDomain: Type.Optional(Type.String({ default: "" })),
+    }))
+})
+
 const Auth = Type.Object({
     _attributes: Type.Optional(Type.Object({
         default: Type.Optional(Type.String({ default: "file" })),
@@ -155,56 +523,69 @@ const Auth = Type.Object({
         x509addAnonymous: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCache: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCacheDefaultActive: Type.Optional(Type.Boolean({ default: false })),
+        x509useGroupCacheDefaultUpdatesMatch: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCacheDefaultUpdatesActive: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCacheRequiresActiveGroup: Type.Optional(Type.Boolean({ default: false })),
         x509useGroupCacheRequiresExtKeyUsage: Type.Optional(Type.Boolean({ default: true })),
         x509checkRevocation: Type.Optional(Type.Boolean({ default: false })),
-        x509requireCertInDb: Type.Optional(Type.Boolean({ default: false })),
         x509tokenAuth: Type.Optional(Type.Boolean({ default: false })),
         x509assignAdminAllGroups: Type.Optional(Type.Boolean({ default: true })),
+        x509requireCertInDb: Type.Optional(Type.Boolean({ default: false })),
     })),
     ldap: Type.Optional(Type.Object({
         _attributes: Type.Object({
             url: Type.String(),
             userstring: Type.String(),
-            updateinterval: Type.Optional(Type.Integer()),
-            groupprefix: Type.Optional(Type.String({ default: '' })),
+            updateinterval: Type.Optional(Type.Integer({ default: 300 })),
+            groupprefix: Type.Optional(Type.String({ default: "" })),
             groupNameExtractorRegex: Type.Optional(Type.String({ default: "CN=(.*?)(?:,|$)" })),
-            style: Type.Optional(Type.String({ default: 'DS' })),
-            ldapSecurityType: Type.Optional(Type.String({ default: 'simple' })),
+            style: Type.Optional(Type.Union([Type.Literal("AD"), Type.Literal("DS")], { default: "DS" })),
+            ldapSecurityType: Type.Optional(Type.Union([Type.Literal("none"), Type.Literal("simple")], { default: "simple" })),
             serviceAccountDN: Type.Optional(Type.String()),
             serviceAccountCredential: Type.Optional(Type.String()),
-            groupObjectClass: Type.Optional(Type.String({ default: 'group' })),
-            userObjectClass: Type.Optional(Type.String({ default: 'user' })),
-            groupBaseRDN: Type.Optional(Type.String()),
-            userBaseRDN: Type.Optional(Type.String()),
+            groupObjectClass: Type.Optional(Type.String({ default: "group" })),
+            userObjectClass: Type.Optional(Type.String({ default: "user" })),
+            groupBaseRDN: Type.Optional(Type.String({ default: "ou=Group" })),
+            userBaseRDN: Type.Optional(Type.String({ default: "ou=People" })),
             x509groups: Type.Optional(Type.Boolean({ default: true })),
             x509addAnonymous: Type.Optional(Type.Boolean({ default: false })),
             matchGroupInChain: Type.Optional(Type.Boolean({ default: false })),
             nestedGroupLookup: Type.Optional(Type.Boolean({ default: false })),
+            nestedGroupLookupUsingMemberOf: Type.Optional(Type.Boolean({ default: false })),
+            nestedGroupMaxSearchDepth: Type.Optional(Type.Integer()),
+            nestedGroupPrefixSearchFilter: Type.Optional(Type.String({ default: "" })),
             postMissionEventsAsPublic: Type.Optional(Type.Boolean({ default: false })),
             ldapsTruststore: Type.Optional(Type.String()),
             ldapsTruststoreFile: Type.Optional(Type.String()),
             ldapsTruststorePass: Type.Optional(Type.String()),
             readOnlyGroup: Type.Optional(Type.String()),
-            readGroupSuffix: Type.Optional(Type.String({ default: '_READ' })),
-            writeGroupSuffix: Type.Optional(Type.String({ default: '_WRITE' })),
+            readGroupSuffix: Type.Optional(Type.String({ default: "_READ" })),
+            writeGroupSuffix: Type.Optional(Type.String({ default: "_WRITE" })),
             loginWithEmail: Type.Optional(Type.Boolean({ default: false })),
-            callsignAttribute: Type.Optional(Type.String()),
-            colorAttribute: Type.Optional(Type.String()),
-            roleAttribute: Type.Optional(Type.String()),
+            callsignAttribute: Type.Optional(Type.String({ default: "takCallSign" })),
+            colorAttribute: Type.Optional(Type.String({ default: "takColor" })),
+            roleAttribute: Type.Optional(Type.String({ default: "takRole" })),
             enableConnectionPool: Type.Optional(Type.Boolean({ default: false })),
             connectionPoolTimeout: Type.Optional(Type.String({ default: "30000" })),
-            dnAttributeName: Type.Optional(Type.String({ default: 'distinguishedName' })),
-            nameAttr: Type.Optional(Type.String({ default: 'cn' })),
-            nameAttrAD: Type.Optional(Type.String({ default: 'sAMAccountName' })),
+            dnAttributeName: Type.Optional(Type.String({ default: "distinguishedName" })),
+            nameAttr: Type.Optional(Type.String({ default: "cn" })),
+            nameAttrAD: Type.Optional(Type.String({ default: "sAMAccountName" })),
             adminGroup: Type.Optional(Type.String()),
+            bulkImportEnabled: Type.Optional(Type.Boolean({ default: false })),
+            userObjectClasses: Type.Optional(Type.String({ default: "inetOrgPerson,organizationalPerson,person,top" })),
+            groupObjectClasses: Type.Optional(Type.String({ default: "groupOfNames" })),
+            softDeleteUsers: Type.Optional(Type.Boolean({ default: true })),
+            deletedUsersBaseRDN: Type.Optional(Type.String({ default: "ou=Deleted Users" })),
+            organizationBaseRDN: Type.Optional(Type.String({ default: "ou=Organizations" })),
+            organizationAttribute: Type.Optional(Type.String({ default: "o" })),
         }),
-        filtergroup: Type.Optional(Type.Array(Type.String()))
+        filtergroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        })))
     })),
     File: Type.Optional(Type.Object({
         _attributes: Type.Optional(Type.Object({
-            location: Type.Optional(Type.String({ default: "UserAuthenticationFile.xml" }))
+            location: Type.Optional(Type.String({ default: "UserAuthenticationFile.xml" })),
         }))
     })),
     oauth: Type.Optional(Type.Object({
@@ -218,13 +599,19 @@ const Auth = Type.Object({
             writeGroupSuffix: Type.Optional(Type.String({ default: "_WRITE" })),
             groupsClaim: Type.Optional(Type.String({ default: "groups" })),
             usernameClaim: Type.Optional(Type.String()),
-            adminTokenClaimName: Type.Optional(Type.String()),
-            adminTokenClaimValue: Type.Optional(Type.String()),
             scopeClaim: Type.Optional(Type.String({ default: "scope" })),
             webtakScope: Type.Optional(Type.String()),
             groupprefix: Type.Optional(Type.String({ default: "" })),
+            groupNameExtractorRegex: Type.Optional(Type.String()),
             allowUriQueryParameter: Type.Optional(Type.Boolean({ default: false })),
             allowAccessTokenRetrieval: Type.Optional(Type.Boolean({ default: false })),
+            adminTokenClaimName: Type.Optional(Type.String()),
+            adminTokenClaimValue: Type.Optional(Type.String()),
+            adminGroup: Type.Optional(Type.String()),
+            callsignClaimAttribute: Type.Optional(Type.String({ default: "" })),
+            groupsFromIdp: Type.Optional(Type.Boolean({ default: false })),
+            idpGroupsCacheSeconds: Type.Optional(Type.Integer({ default: 60 })),
+            idpGroupsFallbackToToken: Type.Optional(Type.Boolean({ default: false })),
         })),
         client: Type.Optional(Type.Array(Type.Object({
             _attributes: Type.Object({
@@ -251,7 +638,15 @@ const Auth = Type.Object({
                 tokenEndpoint: Type.String(),
                 accessTokenName: Type.Optional(Type.String({ default: "access_token" })),
                 refreshTokenName: Type.Optional(Type.String({ default: "refresh_token" })),
+                identityTokenName: Type.Optional(Type.String({ default: "id_token" })),
+                truststore: Type.Optional(Type.String()),
+                truststoreFile: Type.Optional(Type.String()),
+                truststorePass: Type.Optional(Type.String()),
+                context: Type.Optional(Type.String({ default: "TLSv1.2" })),
+                hostnameVerification: Type.Optional(Type.Boolean({ default: true })),
                 trustAllCerts: Type.Optional(Type.Boolean({ default: false })),
+                openIdConfiguration: Type.Optional(Type.String()),
+                userInfoEndpoint: Type.Optional(Type.String()),
             }),
             key: Type.Optional(Type.Array(Type.Object({
                 _text: Type.String()
@@ -266,9 +661,29 @@ const Auth = Type.Object({
                 configurationUri: Type.String(),
                 accessTokenName: Type.Optional(Type.String({ default: "access_token" })),
                 refreshTokenName: Type.Optional(Type.String({ default: "refresh_token" })),
+                identityTokenName: Type.Optional(Type.String({ default: "id_token" })),
+                truststore: Type.Optional(Type.String()),
+                truststoreFile: Type.Optional(Type.String()),
+                truststorePass: Type.Optional(Type.String()),
+                context: Type.Optional(Type.String({ default: "TLSv1.2" })),
+                hostnameVerification: Type.Optional(Type.Boolean({ default: true })),
                 trustAllCerts: Type.Optional(Type.Boolean({ default: false })),
             })
         })))
+    })),
+    scim: Type.Optional(Type.Object({
+        _attributes: Type.Optional(Type.Object({
+            enabled: Type.Optional(Type.Boolean({ default: false })),
+            token: Type.Optional(Type.String()),
+            adminGroup: Type.Optional(Type.String()),
+            baseUrl: Type.Optional(Type.String()),
+            forwardedHosts: Type.Optional(Type.String()),
+            groupPrefix: Type.Optional(Type.String()),
+            readGroupSuffix: Type.Optional(Type.String({ default: "_READ" })),
+            writeGroupSuffix: Type.Optional(Type.String({ default: "_WRITE" })),
+            x509Lookup: Type.Optional(Type.Boolean({ default: false })),
+            cacheSeconds: Type.Optional(Type.Integer({ default: 30 })),
+        }))
     }))
 })
 
@@ -282,7 +697,7 @@ const Submission = Type.Object({
 
 const Subscription = Type.Object({
     _attributes: Type.Optional(Type.Object({
-        reloadPersistent: Type.Optional(Type.Boolean({ default: false }))
+        reloadPersistent: Type.Optional(Type.Boolean({ default: false })),
     })),
     static: Type.Optional(Type.Array(Type.Object({
         _attributes: Type.Object({
@@ -294,8 +709,123 @@ const Subscription = Type.Object({
             federated: Type.Optional(Type.Boolean({ default: false })),
             iface: Type.Optional(Type.String()),
         }),
-        filtergroup: Type.Optional(Type.Array(Type.String())),
-        filter: Type.Optional(Type.Any())
+        filtergroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        }))),
+        filter: Type.Optional(Type.Object({
+            thumbnail: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enable: Type.Optional(Type.Boolean({ default: false })),
+                    pixels: Type.Optional(Type.Integer({ default: 10 })),
+                }))
+            })),
+            urladd: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    thumburl: Type.Optional(Type.Boolean({ default: false })),
+                    fullurl: Type.Optional(Type.Boolean({ default: true })),
+                    script: Type.Optional(Type.String({ default: "/Marti/loadImage.jsp" })),
+                    vidscript: Type.Optional(Type.String({ default: "/Marti/videoclip.jsp" })),
+                    host: Type.Optional(Type.String()),
+                    overwriteurl: Type.Optional(Type.Boolean({ default: false })),
+                }))
+            })),
+            flowtag: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enable: Type.Optional(Type.Boolean({ default: true })),
+                    text: Type.Optional(Type.String({ default: "" })),
+                }))
+            })),
+            streamingbroker: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enable: Type.Optional(Type.Boolean({ default: false })),
+                }))
+            })),
+            dropfilter: Type.Optional(Type.Object({
+                typefilter: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        type: Type.Optional(Type.String()),
+                        detail: Type.Optional(Type.String()),
+                        threshold: Type.Optional(Type.Integer({ default: 30 })),
+                    }))
+                })))
+            })),
+            injectionfilter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enable: Type.Optional(Type.Boolean({ default: true })),
+                })),
+                uidInject: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        uid: Type.Optional(Type.String()),
+                        toInject: Type.Optional(Type.String()),
+                    }))
+                })))
+            })),
+            scrubber: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    enable: Type.Optional(Type.Boolean({ default: true })),
+                    action: Type.Optional(Type.String({ default: "drop" })),
+                }))
+            })),
+            geospatialFilter: Type.Optional(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    minAltitude: Type.Optional(Type.Number()),
+                    maxAltitude: Type.Optional(Type.Number()),
+                    filterTAKClients: Type.Optional(Type.Boolean({ default: false })),
+                })),
+                boundingBox: Type.Optional(Type.Array(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        minLongitude: Type.Optional(Type.Number()),
+                        minLatitude: Type.Optional(Type.Number()),
+                        maxLongitude: Type.Optional(Type.Number()),
+                        maxLatitude: Type.Optional(Type.Number()),
+                        minAltitude: Type.Optional(Type.Number()),
+                        maxAltitude: Type.Optional(Type.Number()),
+                    }))
+                })))
+            })),
+            qos: Type.Optional(Type.Object({
+                deliveryRateLimiter: Type.Optional(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        enabled: Type.Optional(Type.Boolean({ default: true })),
+                    })),
+                    rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                        _attributes: Type.Optional(Type.Object({
+                            clientThresholdCount: Type.Optional(Type.Integer()),
+                            reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                        }))
+                    })))
+                })),
+                readRateLimiter: Type.Optional(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        enabled: Type.Optional(Type.Boolean({ default: false })),
+                    })),
+                    rateLimitRule: Type.Optional(Type.Array(Type.Object({
+                        _attributes: Type.Optional(Type.Object({
+                            clientThresholdCount: Type.Optional(Type.Integer()),
+                            reportingRateLimitSeconds: Type.Optional(Type.Integer()),
+                        }))
+                    })))
+                })),
+                dosRateLimiter: Type.Optional(Type.Object({
+                    _attributes: Type.Optional(Type.Object({
+                        enabled: Type.Optional(Type.Boolean({ default: false })),
+                        intervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
+                    })),
+                    dosLimitRule: Type.Optional(Type.Array(Type.Object({
+                        _attributes: Type.Optional(Type.Object({
+                            clientThresholdCount: Type.Optional(Type.Integer()),
+                            messageLimitPerInterval: Type.Optional(Type.Integer()),
+                        }))
+                    })))
+                }))
+            })),
+            "contact-api": Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Optional(Type.Object({
+                    groupName: Type.Optional(Type.String({ default: "" })),
+                    writeOnly: Type.Optional(Type.Boolean({ default: true })),
+                }))
+            })))
+        }))
     })))
 })
 
@@ -338,11 +868,11 @@ const Repeater = Type.Object({
         maxAllowedRepeatables: Type.Optional(Type.Integer({ default: 2147483647 })),
     })),
     repeatableType: Type.Optional(Type.Array(Type.Object({
-        _attributes: Type.Object({
-            'initiate-test': Type.Optional(Type.String()),
-            'cancel-test': Type.Optional(Type.String()),
-            _name: Type.Optional(Type.String())
-        })
+        _attributes: Type.Optional(Type.Object({
+            "initiate-test": Type.Optional(Type.String()),
+            "cancel-test": Type.Optional(Type.String()),
+            _name: Type.Optional(Type.String()),
+        }))
     })))
 })
 
@@ -388,10 +918,10 @@ const Filter = Type.Object({
             enable: Type.Optional(Type.Boolean({ default: true })),
         })),
         uidInject: Type.Optional(Type.Array(Type.Object({
-            _attributes: Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 uid: Type.Optional(Type.String()),
                 toInject: Type.Optional(Type.String()),
-            })
+            }))
         })))
     })),
     scrubber: Type.Optional(Type.Object({
@@ -404,16 +934,17 @@ const Filter = Type.Object({
         _attributes: Type.Optional(Type.Object({
             minAltitude: Type.Optional(Type.Number()),
             maxAltitude: Type.Optional(Type.Number()),
+            filterTAKClients: Type.Optional(Type.Boolean({ default: false })),
         })),
         boundingBox: Type.Optional(Type.Array(Type.Object({
-            _attributes: Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 minLongitude: Type.Optional(Type.Number()),
                 minLatitude: Type.Optional(Type.Number()),
                 maxLongitude: Type.Optional(Type.Number()),
                 maxLatitude: Type.Optional(Type.Number()),
                 minAltitude: Type.Optional(Type.Number()),
                 maxAltitude: Type.Optional(Type.Number()),
-            })
+            }))
         })))
     })),
     qos: Type.Optional(Type.Object({
@@ -422,10 +953,10 @@ const Filter = Type.Object({
                 enabled: Type.Optional(Type.Boolean({ default: true })),
             })),
             rateLimitRule: Type.Optional(Type.Array(Type.Object({
-                _attributes: Type.Object({
+                _attributes: Type.Optional(Type.Object({
                     clientThresholdCount: Type.Optional(Type.Integer()),
                     reportingRateLimitSeconds: Type.Optional(Type.Integer()),
-                })
+                }))
             })))
         })),
         readRateLimiter: Type.Optional(Type.Object({
@@ -433,10 +964,10 @@ const Filter = Type.Object({
                 enabled: Type.Optional(Type.Boolean({ default: false })),
             })),
             rateLimitRule: Type.Optional(Type.Array(Type.Object({
-                _attributes: Type.Object({
+                _attributes: Type.Optional(Type.Object({
                     clientThresholdCount: Type.Optional(Type.Integer()),
                     reportingRateLimitSeconds: Type.Optional(Type.Integer()),
-                })
+                }))
             })))
         })),
         dosRateLimiter: Type.Optional(Type.Object({
@@ -445,10 +976,10 @@ const Filter = Type.Object({
                 intervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
             })),
             dosLimitRule: Type.Optional(Type.Array(Type.Object({
-                _attributes: Type.Object({
+                _attributes: Type.Optional(Type.Object({
                     clientThresholdCount: Type.Optional(Type.Integer()),
                     messageLimitPerInterval: Type.Optional(Type.Integer()),
-                })
+                }))
             })))
         }))
     })),
@@ -458,7 +989,7 @@ const Filter = Type.Object({
             writeOnly: Type.Optional(Type.Boolean({ default: true })),
         }))
     })))
-});
+})
 
 const Buff = Type.Object({
     queue: Type.Object({
@@ -488,6 +1019,7 @@ const Buff = Type.Object({
             websocketMaxBinaryMessageBufferSize: Type.Optional(Type.Integer({ default: 65536 })),
             websocketMaxSessionIdleTimeout: Type.Optional(Type.Integer({ default: -1 })),
             websocketSendTimeoutMs: Type.Optional(Type.Integer({ default: 5000 })),
+            websocketCompression: Type.Optional(Type.Boolean({ default: false })),
             missionUidLimit: Type.Optional(Type.Integer({ default: 8192 })),
             missionContentLimit: Type.Optional(Type.Integer({ default: 4096 })),
             missionConcurrentDownloadLimit: Type.Optional(Type.Integer()),
@@ -532,7 +1064,7 @@ const Buff = Type.Object({
             validateClientUid: Type.Optional(Type.Boolean({ default: false })),
         }))
     })
-});
+})
 
 const Dissemination = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -544,14 +1076,14 @@ const Dissemination = Type.Object({
 
 const CertificateSigning = Type.Object({
     _attributes: Type.Object({
-        CA: Type.String(),
+        CA: Type.Union([Type.Literal("MicrosoftCA"), Type.Literal("TAKServer")]),
     }),
     certificateConfig: Type.Object({
         nameEntries: Type.Optional(Type.Object({
             nameEntry: Type.Optional(Type.Array(Type.Object({
                 _attributes: Type.Optional(Type.Object({
                     name: Type.Optional(Type.String()),
-                    value: Type.Optional(Type.String())
+                    value: Type.Optional(Type.String()),
                 }))
             })))
         }))
@@ -561,7 +1093,7 @@ const CertificateSigning = Type.Object({
             keystore: Type.String(),
             keystoreFile: Type.String(),
             keystorePass: Type.String(),
-            validityDays: Type.Optional(Type.String({ default: "365" })),
+            validityDays: Type.Optional(Type.Integer({ default: 365 })),
             validityHours: Type.Optional(Type.Integer()),
             validityNotBeforeOffsetMinutes: Type.Optional(Type.Integer({ default: 720 })),
             signatureAlg: Type.String(),
@@ -578,7 +1110,6 @@ const CertificateSigning = Type.Object({
             truststorePass: Type.String(),
             svcUrl: Type.String(),
             templateName: Type.String(),
-            trustAllHosts: Type.Optional(Type.Boolean({ default: false })),
         })
     }))
 })
@@ -592,7 +1123,7 @@ const Logging = Type.Object({
         doubleSpaced: Type.Optional(Type.Boolean({ default: false })),
         httpAccessEnabled: Type.Optional(Type.Boolean({ default: false })),
     }))
-});
+})
 
 const Security = Type.Object({
     tls: Type.Optional(Type.Object({
@@ -620,7 +1151,7 @@ const Security = Type.Object({
         _attributes: Type.Object({
             keystore: Type.String(),
             keystoreFile: Type.String(),
-            keystorePass: Type.String()
+            keystorePass: Type.String(),
         })
     })))
 })
@@ -637,13 +1168,13 @@ const Ferry = Type.Object({
             callsign: Type.Optional(Type.String()),
         })
     })))
-});
+})
 
 const Async = Type.Object({
     _attributes: Type.Optional(Type.Object({
         enable: Type.Optional(Type.Boolean({ default: true })),
     }))
-});
+})
 
 const Federation = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -658,7 +1189,7 @@ const Federation = Type.Object({
         enableDataPackageAndMissionFileFilter: Type.Optional(Type.Boolean({ default: false })),
     })),
     "federation-server": Type.Optional(Type.Object({
-        _attributes: Type.Object({
+        _attributes: Type.Optional(Type.Object({
             port: Type.Optional(Type.Integer({ default: 9000 })),
             coreVersion: Type.Optional(Type.Integer({ default: 2 })),
             v1enabled: Type.Optional(Type.Boolean({ default: true })),
@@ -669,7 +1200,9 @@ const Federation = Type.Object({
             healthCheckIntervalSeconds: Type.Optional(Type.Integer({ default: 3 })),
             initializationDelaySeconds: Type.Optional(Type.Integer({ default: 30 })),
             maxMessageSizeBytes: Type.Optional(Type.Integer({ default: 268435456 })),
-        }),
+            caDownloadEnabled: Type.Optional(Type.Boolean({ default: false })),
+            caPemFile: Type.Optional(Type.String({ default: "certs/files/ca.pem" })),
+        })),
         tls: Type.Object({
             _attributes: Type.Object({
                 keystore: Type.String(),
@@ -683,28 +1216,35 @@ const Federation = Type.Object({
                 keymanager: Type.String(),
                 enableOCSP: Type.Optional(Type.Boolean({ default: false })),
                 responderUrl: Type.Optional(Type.String()),
-            })
+            }),
+            crl: Type.Optional(Type.Array(Type.Object({
+                _attributes: Type.Object({
+                    _name: Type.String(),
+                    crlFile: Type.String(),
+                })
+            })))
         }),
         "federation-port": Type.Optional(Type.Array(Type.Object({
-            _attributes: Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 port: Type.Optional(Type.Integer()),
                 tlsVersion: Type.Optional(Type.String({ default: "TLSv1.2" })),
-            })
+            }))
         }))),
         v1Tls: Type.Optional(Type.Array(Type.Object({
-            _attributes: Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 tlsVersion: Type.Optional(Type.String({ default: "TLSv1.2" })),
-            })
+            }))
         }))),
-        "federation-token-authentication": Type.Object({
-            _attributes: Type.Object({
+        "federation-token-authentication": Type.Optional(Type.Array(Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 enabled: Type.Optional(Type.Boolean({ default: false })),
+                tls: Type.Optional(Type.Boolean({ default: true })),
                 port: Type.Optional(Type.Integer({ default: 9002 })),
-            })
-        })
+            }))
+        })))
     })),
     "federation-outgoing": Type.Optional(Type.Array(Type.Object({
-        _attributes: Type.Object({
+        _attributes: Type.Optional(Type.Object({
             displayName: Type.Optional(Type.String()),
             address: Type.Optional(Type.String()),
             port: Type.Optional(Type.Integer()),
@@ -719,14 +1259,15 @@ const Federation = Type.Object({
             connectionToken: Type.Optional(Type.String({ default: "" })),
             useToken: Type.Optional(Type.Boolean({ default: false })),
             tokenType: Type.Optional(Type.String({ default: "" })),
-        })
+            tls: Type.Optional(Type.Boolean({ default: true })),
+        }))
     }))),
     "mission-disruption-tolerance": Type.Optional(Type.Object({
         mission: Type.Optional(Type.Array(Type.Object({
-            _attributes: Type.Object({
+            _attributes: Type.Optional(Type.Object({
                 name: Type.Optional(Type.String()),
                 recencySeconds: Type.Optional(Type.Integer({ default: 43200 })),
-            })
+            }))
         })))
     })),
     federate: Type.Optional(Type.Array(Type.Object({
@@ -744,10 +1285,18 @@ const Federation = Type.Object({
             tokenFederate: Type.Optional(Type.Boolean({ default: false })),
             tokenExpiration: Type.Optional(Type.Integer()),
         }),
-        inboundGroupMapping: Type.Optional(Type.Array(Type.String())),
-        inboundGroup: Type.Optional(Type.Array(Type.String())),
-        outboundGroup: Type.Optional(Type.Array(Type.String())),
-        missionFederateDefault: Type.Optional(Type.Boolean({ default: true })),
+        inboundGroupMapping: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        }))),
+        inboundGroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        }))),
+        outboundGroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        }))),
+        missionFederateDefault: Type.Optional(Type.Object({
+            _text: Type.Boolean({ default: true })
+        })),
         mission: Type.Optional(Type.Array(Type.Object({
             _attributes: Type.Object({
                 name: Type.String(),
@@ -761,9 +1310,11 @@ const Federation = Type.Object({
             })
         })))
     }))),
-    fileFilter: Type.Optional(Type.Object({
-        fileExtension: Type.Optional(Type.Array(Type.String()))
-    })),
+    fileFilter: Type.Object({
+        fileExtension: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        })))
+    }),
     federateCA: Type.Optional(Type.Array(Type.Object({
         _attributes: Type.Object({
             fingerprint: Type.String(),
@@ -771,10 +1322,14 @@ const Federation = Type.Object({
             allowTokenAuth: Type.Optional(Type.Boolean({ default: false })),
             tokenAuthDuration: Type.Optional(Type.Integer({ default: -1 })),
         }),
-        inboundGroup: Type.Optional(Type.Array(Type.String())),
-        outboundGroup: Type.Optional(Type.Array(Type.String())),
+        inboundGroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        }))),
+        outboundGroup: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        })))
     })))
-});
+})
 
 const Geocache = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -785,7 +1340,7 @@ const Geocache = Type.Object({
         cacheDir: Type.Optional(Type.String({ default: "/tmp/geocache" })),
         numThreads: Type.Optional(Type.Integer({ default: 10 })),
     }))
-});
+})
 
 const Citrap = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -795,7 +1350,7 @@ const Citrap = Type.Object({
         searchRadius: Type.Optional(Type.Integer({ default: 100000 })),
         searchSecago: Type.Optional(Type.Integer({ default: 300 })),
     }))
-});
+})
 
 const Xmpp = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -807,13 +1362,36 @@ const Xmpp = Type.Object({
         xmppComponentRetryCount: Type.Optional(Type.Integer({ default: 5 })),
         xmppComponentRetryDelay: Type.Optional(Type.Integer({ default: 5 })),
     }))
-});
+})
+
+const Plugins = Type.Object({
+    _attributes: Type.Optional(Type.Object({
+        usePluginMessageQueue: Type.Optional(Type.Boolean({ default: true })),
+        allowPluginContacts: Type.Optional(Type.Boolean({ default: false })),
+        pluginContactCleanupFrequencySeconds: Type.Optional(Type.Integer({ default: 60 })),
+        interceptorParallelismLevel: Type.Optional(Type.Integer({ default: -1 })),
+        interceptorThreadPoolMaxSize: Type.Optional(Type.Integer({ default: -1 })),
+    }))
+})
+
+const Cluster = Type.Object({
+    _attributes: Type.Optional(Type.Object({
+        enabled: Type.Optional(Type.Boolean({ default: false })),
+        natsURL: Type.Optional(Type.String({ default: "" })),
+        natsClusterID: Type.Optional(Type.String({ default: "takserver-nats-streaming" })),
+        kubernetes: Type.Optional(Type.Boolean({ default: false })),
+        cacheConfig: Type.Optional(Type.Boolean({ default: true })),
+        metricsIntervalDelaySeconds: Type.Optional(Type.Integer({ default: 5 })),
+        metricsIntervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
+        workLeaseSeconds: Type.Optional(Type.Integer({ default: 15 })),
+    }))
+})
 
 const Docs = Type.Object({
     _attributes: Type.Optional(Type.Object({
         adminOnly: Type.Optional(Type.Boolean({ default: true })),
     }))
-});
+})
 
 const Email = Type.Object({
     _attributes: Type.Object({
@@ -830,24 +1408,22 @@ const Email = Type.Object({
         logAlertsSubject: Type.Optional(Type.String()),
     }),
     whitelist: Type.Optional(Type.Array(Type.Object({
-        _attributes: Type.Object({
+        _attributes: Type.Optional(Type.Object({
             domain: Type.Optional(Type.String({ default: "" })),
             token: Type.Optional(Type.String({ default: "" })),
             privateGroup: Type.Optional(Type.Boolean({ default: false })),
             group: Type.Optional(Type.String({ default: "" })),
-        }),
-        groups: Type.Optional(Type.Array(Type.String()))
+        })),
+        groups: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        })))
     }))),
-    logAlertsExtension: Type.Optional(Type.Array(Type.String()))
-});
+    logAlertsExtension: Type.Optional(Type.Array(Type.Object({
+        _text: Type.String()
+    })))
+})
 
-const Profile = Type.Object({
-    _attributes: Type.Optional(Type.Object({
-        useStreamingGroup: Type.Optional(Type.Boolean({ default: false })),
-    }))
-});
-
-const Locate = Type.Optional(Type.Object({
+const Locate = Type.Object({
     _attributes: Type.Object({
         enabled: Type.Optional(Type.Boolean({ default: false })),
         requireLogin: Type.Optional(Type.Boolean({ default: true })),
@@ -855,29 +1431,9 @@ const Locate = Type.Optional(Type.Object({
         group: Type.String(),
         broadcast: Type.Optional(Type.Boolean({ default: true })),
         addToMission: Type.Optional(Type.Boolean({ default: true })),
-        mission: Type.Optional(Type.String())
+        mission: Type.Optional(Type.String()),
     })
-}))
-
-const Plugins = Type.Object({
-    _attributes: Type.Optional(Type.Object({
-        usePluginMessageQueue: Type.Optional(Type.Boolean({ default: true })),
-        allowPluginContacts: Type.Optional(Type.Boolean({ default: false })),
-        pluginContactCleanupFrequencySeconds: Type.Optional(Type.Integer({ default: 60 })),
-    }))
-});
-
-const Cluster = Type.Object({
-    _attributes: Type.Optional(Type.Object({
-        enabled: Type.Optional(Type.Boolean({ default: false })),
-        natsURL: Type.Optional(Type.String({ default: "" })),
-        natsClusterID: Type.Optional(Type.String({ default: "takserver-nats-streaming" })),
-        kubernetes: Type.Optional(Type.Boolean({ default: false })),
-        cacheConfig: Type.Optional(Type.Boolean({ default: true })),
-        metricsIntervalDelaySeconds: Type.Optional(Type.Integer({ default: 5 })),
-        metricsIntervalSeconds: Type.Optional(Type.Integer({ default: 60 })),
-    }))
-});
+})
 
 const Vbm = Type.Object({
     _attributes: Type.Optional(Type.Object({
@@ -891,26 +1447,33 @@ const Vbm = Type.Object({
         ismStrictEnforcing: Type.Optional(Type.Boolean({ default: false })),
         networkClassification: Type.Optional(Type.String()),
     }))
-});
+})
+
+const Profile = Type.Object({
+    _attributes: Type.Optional(Type.Object({
+        useStreamingGroup: Type.Optional(Type.Boolean({ default: false })),
+    }))
+})
 
 const WebContent = Type.Object({
     accessFilter: Type.Optional(Type.Array(Type.Object({
-        _attributes: Type.Object({
-            folder: Type.Optional(Type.String())
-        }),
-        group: Type.Optional(Type.Array(Type.String()))
+        _attributes: Type.Optional(Type.Object({
+            folder: Type.Optional(Type.String()),
+        })),
+        group: Type.Optional(Type.Array(Type.Object({
+            _text: Type.String()
+        })))
     })))
-});
+})
 
 export default Type.Object({
     Configuration: Type.Object({
         _attributes: Type.Optional(Type.Object({
             xmlns: Type.Optional(Type.String()),
-            forceLowConcurrency: Type.Optional(Type.Boolean({
-                default: false
-            }))
+            forceLowConcurrency: Type.Optional(Type.Boolean({ default: false }))
         })),
         network: Network,
+        cookie: Type.Optional(Cookie),
         auth: Auth,
         submission: Submission,
         subscription: Subscription,

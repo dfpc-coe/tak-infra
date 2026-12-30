@@ -367,6 +367,12 @@ echo "ok - TAK Server - Elevating admin user privileges succeeded"
 
 echo "ok - TAK Server - New ECS Task successfully started"
 
+echo "ok - TAK Server - Removing rotated logs older than ${LOG_ARCHIVE_DAYS:-7} days"
+while true; do
+    find /opt/tak/logs -maxdepth 1 -type f -name '*.log.gz' -mtime "+${LOG_ARCHIVE_DAYS:-7}" -delete || true
+    sleep 3600
+done &
+
 echo "ok - Watchdog - Starting TAK Server watchdog"
 WATCHDOG_CERT_FILES="admin=/opt/tak/certs/files/${AdminCertName}.pem" /opt/tak/watchdog.sh &
 

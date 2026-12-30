@@ -12,6 +12,13 @@
 
 ### Pending Release
 
+### v2.16.0 - 2026-12-30
+
+- :rocket: Delete rotated TAK Server log archives (`/opt/tak/logs/*.log.gz`) older than 7 days every hour, instead of keeping the 90 days TAK Server does. `LOG_ARCHIVE_DAYS` in the task environment overrides the number of days
+- :tada: Ship the TAK Server log files (`/opt/tak/logs/takserver-*.log`) to the network stack log group with a Fluent Bit `logs` container (aws-for-fluent-bit 3.6.0), one stream per log file: `<StackName>/takserver-api/<task>`, `<StackName>/takserver-messaging/<task>` and so on. Build and push the images before deploying: the service stack now also needs the `logs-<GitSha>` image
+- :bug: Make the CoreConfig TypeBox schema match the TAK Server `CoreConfig.xsd` (5.10-DEV-70), so the startup shape warning no longer fires on valid files such as any config with federate group mappings
+- :rocket: Add `npm run schema:generate` and `npm run schema:check` to regenerate the CoreConfig TypeBox schema from a `CoreConfig.xsd` and to list where the two differ
+
 ### v2.15.2 - 2026-12-29
 
 - :bug: Use Metadata endpoint for sizing the TAK Server heaps instead of the task environment

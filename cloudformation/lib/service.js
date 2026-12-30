@@ -218,6 +218,10 @@ export default {
                         FileSystemArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files'])),
                         AccessPointArn: cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-files-ap-coreconfig']))
                     }
+                },{
+                    Name: cf.join([cf.stackName, '-logs'])
+                },{
+                    Name: cf.join([cf.stackName, '-logs-state'])
                 }],
                 ContainerDefinitions: [{
                     Name: 'api',
@@ -228,6 +232,9 @@ export default {
                     },{
                         ContainerPath: '/opt/tak/config-persist',
                         SourceVolume: cf.join([cf.stackName, '-coreconfig'])
+                    },{
+                        ContainerPath: '/opt/tak/logs',
+                        SourceVolume: cf.join([cf.stackName, '-logs'])
                     }],
                     PortMappings: [{
                         ContainerPort: 8443
@@ -324,6 +331,43 @@ export default {
                         }
                     },
                     Essential: true
+                },{
+                    Name: 'logs',
+                    Image: cf.join([cf.accountId, '.dkr.ecr.', cf.region, '.amazonaws.com/tak-vpc-', cf.ref('Environment'), '-takserver:logs-', cf.ref('GitSha')]),
+                    DependsOn: [{
+                        ContainerName: 'api',
+                        Condition: 'START'
+                    }],
+                    MountPoints: [{
+                        ContainerPath: '/opt/tak/logs',
+                        SourceVolume: cf.join([cf.stackName, '-logs']),
+                        ReadOnly: true
+                    },{
+                        ContainerPath: '/var/lib/fluent-bit',
+                        SourceVolume: cf.join([cf.stackName, '-logs-state'])
+                    }],
+                    Environment: [{
+                        Name: 'AWS_REGION',
+                        Value: cf.region
+                    },{
+                        Name: 'LOG_GROUP',
+                        Value: cf.join(['tak-server-network-', cf.ref('Environment')])
+                    },{
+                        Name: 'LOG_STREAM_PREFIX',
+                        Value: cf.stackName
+                    }],
+                    LogConfiguration: {
+                        LogDriver: 'awslogs',
+                        Options: {
+                            'awslogs-group': cf.join(['tak-server-network-', cf.ref('Environment')]),
+                            'awslogs-region': cf.region,
+                            'awslogs-stream-prefix': cf.stackName
+                        }
+                    },
+                    RestartPolicy: {
+                        Enabled: true
+                    },
+                    Essential: false
                 }]
             }
         },
@@ -358,6 +402,14 @@ export default {
                                 'cloudwatch:PutMetricData'
                             ],
                             Resource: '*'
+                        },{
+                            Effect: 'Allow',
+                            Action: [
+                                'logs:CreateLogStream',
+                                'logs:DescribeLogStreams',
+                                'logs:PutLogEvents'
+                            ],
+                            Resource: [cf.join(['arn:', cf.partition, ':logs:', cf.region, ':', cf.accountId, ':log-group:tak-server-network-', cf.ref('Environment'), ':*'])]
                         },{
                             Effect: 'Allow',
                             Action: [
