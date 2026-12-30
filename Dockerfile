@@ -54,7 +54,7 @@ FROM release-${TAK_RELEASE}
 ARG TAK_RELEASE
 
 RUN if [ ! -e "${TAK_VERSION}.zip" ]; then \
-        curl -fsSL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors --speed-limit 1000000 --speed-time 30 \
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors -C - --speed-limit 100000 --speed-time 60 \
             -o "${TAK_VERSION}.zip" "https://tak-server-releases.s3.us-gov-east-1.amazonaws.com/${TAK_RELEASE}/${TAK_VERSION}.zip"; \
     fi \
     && echo "${TAK_SHA256:?TAK_SHA256 must be set}  ${TAK_VERSION}.zip" | sha256sum -c -
