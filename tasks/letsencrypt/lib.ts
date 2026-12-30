@@ -39,6 +39,18 @@ export function renewalReason(bundle: string | undefined, opts: RenewalOptions):
     return undefined;
 }
 
+export type Deployment = {
+    status?: string;
+    createdAt?: Date;
+};
+
+export function rolloutPending(deployments: Deployment[] | undefined, storedAt: Date): boolean {
+    const primary = deployments?.find((deployment) => deployment.status === 'PRIMARY');
+    if (!primary?.createdAt) return true;
+
+    return primary.createdAt.getTime() < storedAt.getTime();
+}
+
 export function bundle(privateKey: string, fullchain: string): string {
     return `${privateKey.trim()}\n${fullchain.trim()}\n`;
 }

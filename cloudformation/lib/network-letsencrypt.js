@@ -14,6 +14,13 @@ export default {
             Type: 'String',
             AllowedValues: ['true', 'false'],
             Default: 'false'
+        },
+        MaintenanceHour: {
+            Description: 'Hour of the day (UTC) at which the Let\'s Encrypt certificate is renewed and the TAK Server task is restarted to load it',
+            Type: 'Number',
+            MinValue: 0,
+            MaxValue: 23,
+            Default: 9
         }
     },
     Resources: {
@@ -110,7 +117,10 @@ export default {
                             }
                         },{
                             Effect: 'Allow',
-                            Action: 'ecs:UpdateService',
+                            Action: [
+                                'ecs:DescribeServices',
+                                'ecs:UpdateService'
+                            ],
                             Resource: cf.join(['arn:', cf.partition, ':ecs:', cf.region, ':', cf.accountId, ':service/tak-vpc-', cf.ref('Environment'), '/tak-server-', cf.ref('Environment')])
                         }]
                     }
@@ -149,7 +159,7 @@ export default {
             Type: 'AWS::Events::Rule',
             Properties: {
                 Description: cf.join([cf.stackName, ' Let\'s Encrypt renewal check']),
-                ScheduleExpression: 'rate(1 day)',
+                ScheduleExpression: cf.join(['cron(0 ', cf.ref('MaintenanceHour'), ' * * ? *)']),
                 State: 'ENABLED',
                 Targets: [{
                     Id: 'letsencrypt',
@@ -164,6 +174,26 @@ export default {
                 Action: 'lambda:InvokeFunction',
                 Principal: 'events.amazonaws.com',
                 SourceArn: cf.getAtt('LetsEncryptSchedule', 'Arn')
+            }
+        },
+        LetsEncryptAlarm: {
+            Type: 'AWS::CloudWatch::Alarm',
+            Properties: {
+                AlarmName: cf.join([cf.stackName, '-letsencrypt-errors']),
+                AlarmDescription: cf.join(['The ', cf.stackName, ' Let\'s Encrypt renewal function failed']),
+                Namespace: 'AWS/Lambda',
+                MetricName: 'Errors',
+                Dimensions: [{
+                    Name: 'FunctionName',
+                    Value: cf.ref('LetsEncryptFunction')
+                }],
+                Statistic: 'Sum',
+                Period: 86400,
+                EvaluationPeriods: 1,
+                Threshold: 0,
+                ComparisonOperator: 'GreaterThanThreshold',
+                TreatMissingData: 'notBreaching',
+                AlarmActions: [cf.ref('AlarmTopic')]
             }
         },
         LetsEncryptInitial: {

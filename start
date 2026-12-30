@@ -316,6 +316,6 @@ echo "ok - TAK Server - Elevating admin user privileges succeeded"
 echo "ok - TAK Server - New ECS Task successfully started"
 
 echo "ok - Watchdog - Starting TAK Server watchdog"
-/opt/tak/watchdog.sh &
+WATCHDOG_CERT_FILES="admin=/opt/tak/certs/files/${AdminCertName}.pem" /opt/tak/watchdog.sh &
 
 wait

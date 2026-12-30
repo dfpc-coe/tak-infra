@@ -1,4 +1,5 @@
 import cf from '@openaddresses/cloudfriend';
+import { NAMESPACE } from './certificates.js';
 
 export default {
     Parameters: {
@@ -282,6 +283,9 @@ export default {
                     },{
                         Name: 'WATCHDOG_SNS_TOPIC_ARN',
                         Value: cf.ref('WatchdogTopicArn')
+                    },{
+                        Name: 'WATCHDOG_METRIC_NAMESPACE',
+                        Value: NAMESPACE
                     },
                     cf.if('OIDCEnabled', {
                         Name: 'OIDC_DISCOVERY_URL',

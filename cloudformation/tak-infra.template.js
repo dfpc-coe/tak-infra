@@ -1,10 +1,12 @@
 import cf from '@openaddresses/cloudfriend';
 import Service from './lib/service.js';
 import Dashboard from './lib/dashboard.js';
+import Certificates from './lib/certificates.js';
 
 export default cf.merge(
     Service,
     Dashboard,
+    Certificates,
     {
         Description: 'ECS Service for @tak-ps/tak-infra',
         Parameters: {

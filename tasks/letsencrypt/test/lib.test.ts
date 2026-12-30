@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { bundle, leafCertificate, renewalReason } from '../lib.js';
+import { bundle, leafCertificate, renewalReason, rolloutPending } from '../lib.js';
 
 function issue(domain: string, days: number, issuer = 'R11'): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'letsencrypt-'));
@@ -79,4 +79,16 @@ test('renewalReason - staging and production', () => {
         renewalReason(production, { ...opts, production: false }),
         'stored certificate is from production, staging requested'
     );
+});
+
+test('rolloutPending', () => {
+    const storedAt = new Date('2027-01-10T09:00:00Z');
+    const before = new Date('2027-01-09T09:00:00Z');
+    const after = new Date('2027-01-10T09:00:05Z');
+
+    assert.strictEqual(rolloutPending([{ status: 'PRIMARY', createdAt: before }], storedAt), true);
+    assert.strictEqual(rolloutPending([{ status: 'PRIMARY', createdAt: after }], storedAt), false);
+    assert.strictEqual(rolloutPending([{ status: 'ACTIVE', createdAt: after }, { status: 'PRIMARY', createdAt: before }], storedAt), true);
+    assert.strictEqual(rolloutPending([{ status: 'ACTIVE', createdAt: after }], storedAt), true);
+    assert.strictEqual(rolloutPending(undefined, storedAt), true);
 });

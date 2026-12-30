@@ -1,4 +1,5 @@
 import cf from '@openaddresses/cloudfriend';
+import { NAMESPACE, METRIC, CERTIFICATES } from './certificates.js';
 
 const API = 'takserver-${AWS::StackName}-api';
 const MESSAGING = 'takserver-${AWS::StackName}-messaging';
@@ -227,9 +228,24 @@ export default {
                             yAxis: { left: { min: 0 } }
                         }
                     }, {
-                        type: 'log',
+                        type: 'metric',
                         x: 0,
                         y: 30,
+                        width: 24,
+                        height: 6,
+                        properties: {
+                            title: 'Certificate days remaining',
+                            view: 'singleValue',
+                            metrics: Object.keys(CERTIFICATES).map((certificate) => {
+                                return [NAMESPACE, METRIC, 'Stack', '${AWS::StackName}', 'Certificate', certificate, { label: certificate, stat: 'Minimum', period: 21600 }];
+                            }),
+                            region: '${AWS::Region}',
+                            period: 21600
+                        }
+                    }, {
+                        type: 'log',
+                        x: 0,
+                        y: 36,
                         width: 24,
                         height: 6,
                         properties: {

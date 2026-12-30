@@ -3,7 +3,7 @@
 # TAK Server Watchdog
 #
 # Monitors the TAK Server JVMs, the takserver-api HTTP endpoint and the expiry
-# of the certificates referenced by the CoreConfig <connector> elements.
+# of the certificates that TAK Server loads through CoreConfig.
 # Failures (and recoveries) are published to an AWS SNS topic.
 #
 # Install as a systemd service on Ubuntu/Debian or Rocky/RHEL:
@@ -38,9 +38,14 @@ Monitor a running TAK Server and publish failures to AWS SNS.
 Checks:
   takserver-*  Each TAK Server JVM (config, messaging, api, retention, plugins) is running
   api          takserver-api answers GET /Marti/api/version (2xx, 3xx, 401 or 403)
-  cert         Every keystore referenced by a CoreConfig <connector keystoreFile=...>
-               holds a certificate that is valid for at least WATCHDOG_CERT_MIN_DAYS.
-               Relative keystoreFile paths resolve against the CoreConfig directory
+  cert         Every certificate that TAK Server loads is valid for at least
+               WATCHDOG_CERT_MIN_DAYS. Relative paths resolve against the CoreConfig directory
+                 connector   <network><connector keystoreFile=...>
+                 server      <security><tls keystoreFile=...>
+                 root-ca     self-signed certificates in <security><tls truststoreFile=...>
+                 signing-ca  <certificateSigning><TAKServerCAConfig keystoreFile=...>
+                 federation  <federation><federation-server><tls keystoreFile=...>
+                 <name>      each name=file.pem in WATCHDOG_CERT_FILES
 
 Options:
       --once               Run every check once, print the results and exit non-zero
@@ -78,6 +83,9 @@ manual --once/--test runs, explicit environment variables take precedence):
   WATCHDOG_INTERVAL        Seconds between process and API checks (default: 5)
   WATCHDOG_CERT_INTERVAL   Seconds between certificate checks (default: 3600)
   WATCHDOG_CERT_MIN_DAYS   Notify when fewer days remain    (default: 7)
+  WATCHDOG_CERT_FILES      Space separated name=file.pem certificates to check as well
+  WATCHDOG_METRIC_NAMESPACE CloudWatch namespace that receives CertificateDaysRemaining
+                           (dimensions Stack, Certificate) after each certificate check. Unset: no metrics
   WATCHDOG_GRACE           Seconds after start before process and API failures notify (default: 300)
   WATCHDOG_RENOTIFY        Seconds between repeat notifications for a still failing check (default: 3600)
   WATCHDOG_NOTIFY_RECOVERY Publish a resolved notification when a check recovers (default: true)
@@ -129,6 +137,8 @@ API_FAILURES="${WATCHDOG_API_FAILURES:-3}"
 INTERVAL="${WATCHDOG_INTERVAL:-5}"
 CERT_INTERVAL="${WATCHDOG_CERT_INTERVAL:-3600}"
 CERT_MIN_DAYS="${WATCHDOG_CERT_MIN_DAYS:-7}"
+CERT_FILES="${WATCHDOG_CERT_FILES:-}"
+METRIC_NAMESPACE="${WATCHDOG_METRIC_NAMESPACE:-}"
 GRACE="${WATCHDOG_GRACE:-300}"
 RENOTIFY="${WATCHDOG_RENOTIFY:-3600}"
 NOTIFY_RECOVERY="${WATCHDOG_NOTIFY_RECOVERY:-true}"
@@ -303,6 +313,8 @@ WATCHDOG_DOMAIN=
 #WATCHDOG_INTERVAL=5
 #WATCHDOG_CERT_INTERVAL=3600
 #WATCHDOG_CERT_MIN_DAYS=7
+#WATCHDOG_CERT_FILES=
+#WATCHDOG_METRIC_NAMESPACE=
 #WATCHDOG_GRACE=300
 #WATCHDOG_RENOTIFY=3600
 #WATCHDOG_NOTIFY_RECOVERY=true
@@ -466,7 +478,7 @@ cmd_status() {
 # Checks
 # ---------------------------------------------------------------------------
 
-declare -A STATE NOTIFIED NOTIFIED_AT
+declare -A STATE NOTIFIED NOTIFIED_AT CERT_DAYS
 CHECK_DETAIL=""
 CHECK_SUMMARY=""
 CHECK_SEVERITY=""
@@ -671,45 +683,111 @@ xpath() {
     xmllint --xpath "$1" "$CORECONFIG" 2>/dev/null
 }
 
-# Prints "name<TAB>keystoreFile<TAB>keystorePass" for each <network><connector> with a keystoreFile
-coreconfig_keystores() {
-    local selector="//*[local-name()='network']/*[local-name()='connector'][@keystoreFile]"
-    local count i file
+resolve_path() {
+    if [[ "$1" == /* ]]; then
+        printf '%s' "$1"
+    else
+        printf '%s/%s' "$(dirname "$CORECONFIG")" "$1"
+    fi
+}
 
+# Prints "metric<TAB>label<TAB>kind<TAB>file<TAB>pass" for each certificate store to check
+certificate_sources() {
+    local selector count i entry metric kind element attr file name
+
+    selector="//*[local-name()='network']/*[local-name()='connector'][@keystoreFile]"
     count=$(xpath "count(${selector})") || return 1
 
     for ((i = 1; i <= count; i++)); do
-        file=$(xpath "string((${selector})[${i}]/@keystoreFile)")
-        [[ "$file" == /* ]] || file="$(dirname "$CORECONFIG")/${file}"
+        name=$(xpath "string((${selector})[${i}]/@_name)")
 
-        printf '%s\t%s\t%s\n' \
-            "$(xpath "string((${selector})[${i}]/@_name)")" \
-            "$file" \
+        printf 'connector\t%s\tkey\t%s\t%s\n' \
+            "${name:-connector}" \
+            "$(resolve_path "$(xpath "string((${selector})[${i}]/@keystoreFile)")")" \
             "$(xpath "string((${selector})[${i}]/@keystorePass)")"
+    done
+
+    for entry in \
+        "server|key|//*[local-name()='security']/*[local-name()='tls']|keystore" \
+        "root-ca|root|//*[local-name()='security']/*[local-name()='tls']|truststore" \
+        "signing-ca|key|//*[local-name()='certificateSigning']/*[local-name()='TAKServerCAConfig']|keystore" \
+        "federation|key|//*[local-name()='federation']/*[local-name()='federation-server']/*[local-name()='tls']|keystore"
+    do
+        IFS='|' read -r metric kind element attr <<< "$entry"
+
+        file=$(xpath "string(${element}/@${attr}File)")
+        [[ -n "$file" ]] || continue
+
+        printf '%s\t%s\t%s\t%s\t%s\n' "$metric" "$metric" "$kind" "$(resolve_path "$file")" "$(xpath "string(${element}/@${attr}Pass)")"
+    done
+
+    for entry in $CERT_FILES; do
+        [[ "$entry" == ?*=?* ]] || continue
+        printf '%s\t%s\tpem\t%s\t\n' "${entry%%=*}" "${entry%%=*}" "${entry#*=}"
     done
 }
 
-# Prints "alias<TAB>notAfter epoch<TAB>subject" for each private key entry in a keystore
-keystore_certificates() {
-    local file=$1 pass=$2 aliases alias pem enddate epoch subject
+# Prints "alias<TAB>notAfter epoch<TAB>subject" for a PEM certificate
+certificate_line() {
+    local alias=$1 pem=$2 enddate epoch subject
 
-    aliases=$(keytool -list -keystore "$file" -storepass "$pass" 2>/dev/null | awk -F', ' '/PrivateKeyEntry/ { print $1 }')
+    enddate=$(openssl x509 -noout -enddate <<< "$pem" 2>/dev/null | cut -d= -f2-)
+    epoch=$(date -d "$enddate" +%s 2>/dev/null) || return 1
+    subject=$(openssl x509 -noout -subject <<< "$pem" 2>/dev/null | sed -e 's/^subject= *//')
+    printf '%s\t%s\t%s\n' "$alias" "$epoch" "$subject"
+}
+
+# Prints "alias<TAB>notAfter epoch<TAB>subject" for the certificates of a store
+#   key   private key entries of a keystore
+#   root  self-signed trusted entries of a truststore
+#   pem   first certificate of a PEM file
+store_certificates() {
+    local kind=$1 file=$2 pass=$3 type aliases alias pem
+
+    if [[ "$kind" == "pem" ]]; then
+        pem=$(openssl x509 -in "$file" 2>/dev/null) || return 1
+        certificate_line "$(basename "$file")" "$pem"
+        return
+    fi
+
+    type="PrivateKeyEntry"
+    [[ "$kind" == "root" ]] && type="trustedCertEntry"
+
+    aliases=$(keytool -list -keystore "$file" -storepass "$pass" 2>/dev/null | awk -F', ' -v type="$type" '$0 ~ type { print $1 }')
     [[ -n "$aliases" ]] || return 1
 
     while IFS= read -r alias; do
         pem=$(keytool -exportcert -rfc -alias "$alias" -keystore "$file" -storepass "$pass" 2>/dev/null) || return 1
-        enddate=$(openssl x509 -noout -enddate <<< "$pem" 2>/dev/null | cut -d= -f2-)
-        epoch=$(date -d "$enddate" +%s 2>/dev/null) || return 1
-        subject=$(openssl x509 -noout -subject <<< "$pem" 2>/dev/null | sed -e 's/^subject= *//')
-        printf '%s\t%s\t%s\n' "$alias" "$epoch" "$subject"
+
+        if [[ "$kind" == "root" ]]; then
+            [[ "$(openssl x509 -noout -subject <<< "$pem" 2>/dev/null | cut -d= -f2-)" == "$(openssl x509 -noout -issuer <<< "$pem" 2>/dev/null | cut -d= -f2-)" ]] || continue
+        fi
+
+        certificate_line "$alias" "$pem" || return 1
     done <<< "$aliases"
 }
 
+publish_cert_metrics() {
+    local name data=""
+
+    [[ -n "$METRIC_NAMESPACE" && "$ONCE" != "true" ]] || return 0
+    (( ${#CERT_DAYS[@]} > 0 )) || return 0
+
+    for name in "${!CERT_DAYS[@]}"; do
+        data+="${data:+,}{\"MetricName\":\"CertificateDaysRemaining\",\"Dimensions\":[{\"Name\":\"Stack\",\"Value\":\"$(json_escape "$STACK_NAME")\"},{\"Name\":\"Certificate\",\"Value\":\"$(json_escape "$name")\"}],\"Value\":${CERT_DAYS[$name]},\"Unit\":\"Count\"}"
+    done
+
+    if ! aws cloudwatch put-metric-data --namespace "$METRIC_NAMESPACE" --metric-data "[${data}]" > /dev/null; then
+        fail "Certificate metrics failed to publish to ${METRIC_NAMESPACE}"
+    fi
+}
+
 check_cert() {
-    local entries name file pass certs alias epoch subject days expires
+    local entries metric name kind file pass certs alias epoch subject days expires
     local -a seen=() details=() problems=() summaries=()
     local now severity="warning"
     now=$(date +%s)
+    CERT_DAYS=()
 
     if [[ ! -r "$CORECONFIG" ]]; then
         CHECK_SUMMARY="CoreConfig is not readable"
@@ -718,30 +796,35 @@ check_cert() {
         return 1
     fi
 
-    entries=$(coreconfig_keystores)
+    entries=$(certificate_sources)
 
-    if [[ -z "$entries" ]]; then
-        CHECK_SUMMARY="CoreConfig has no connector keystore"
-        CHECK_DETAIL="no <connector keystoreFile=...> found in ${CORECONFIG}"
-        CHECK_SEVERITY="critical"
-        return 1
+    if ! grep -q $'^connector\t' <<< "$entries"; then
+        problems+=("no <connector keystoreFile=...> found in ${CORECONFIG}")
+        summaries+=("CoreConfig has no connector keystore")
+        severity="critical"
     fi
 
-    while IFS=$'\t' read -r name file pass; do
+    while IFS=$'\t' read -r metric name kind file pass; do
         [[ -n "$file" ]] || continue
-        [[ " ${seen[*]} " == *" ${file} "* ]] && continue
-        seen+=("$file")
+        [[ " ${seen[*]} " == *" ${metric}:${file} "* ]] && continue
+        seen+=("${metric}:${file}")
 
-        if ! certs=$(keystore_certificates "$file" "$pass"); then
-            problems+=("${name}: cannot read a certificate from keystore ${file}")
-            summaries+=("${name} keystore is unreadable")
+        if ! certs=$(store_certificates "$kind" "$file" "$pass"); then
+            problems+=("${name}: cannot read a certificate from ${file}")
+            summaries+=("${name} certificate is unreadable")
             severity="critical"
             continue
         fi
 
         while IFS=$'\t' read -r alias epoch subject; do
+            [[ -n "$epoch" ]] || continue
+
             days=$(( (epoch - now) / 86400 ))
             expires=$(date -u -d "@${epoch}" +%Y-%m-%dT%H:%M:%SZ)
+
+            if [[ -z "${CERT_DAYS[$metric]:-}" ]] || (( days < ${CERT_DAYS[$metric]} )); then
+                CERT_DAYS[$metric]=$days
+            fi
 
             if (( epoch <= now )); then
                 problems+=("${name}: '${alias}' (${subject}) expired ${expires}")
@@ -755,6 +838,8 @@ check_cert() {
             fi
         done <<< "$certs"
     done <<< "$entries"
+
+    publish_cert_metrics
 
     CHECK_SEVERITY="$severity"
 
@@ -851,6 +936,10 @@ cmd_run() {
     for tool in pgrep curl xmllint keytool openssl date; do
         command -v "$tool" > /dev/null 2>&1 || die "Required tool not found: ${tool}"
     done
+
+    if [[ -n "$METRIC_NAMESPACE" ]]; then
+        command -v aws > /dev/null 2>&1 || die "WATCHDOG_METRIC_NAMESPACE is set but the aws cli was not found"
+    fi
 
     if [[ -n "$SNS_TOPIC_ARN" ]]; then
         command -v aws > /dev/null 2>&1 || die "WATCHDOG_SNS_TOPIC_ARN is set but the aws cli was not found"

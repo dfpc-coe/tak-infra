@@ -86,7 +86,7 @@ It runs for the life of the task and checks:
 | -------------- | --------- | ------- |
 | `takserver-*`  | 5 seconds | One of the TAK Server JVMs (config, messaging, api, retention, plugins) is no longer running |
 | `api`          | 5 seconds | `GET https://localhost:8446/Marti/api/version` does not answer `200` within 5 seconds, three times in a row |
-| `cert`         | 1 hour    | A certificate in a keystore referenced by a `CoreConfig.xml` `<connector keystoreFile=...>` (the Let's Encrypt keystore) expires in under 7 days, or the keystore cannot be read |
+| `cert`         | 1 hour    | A certificate that TAK Server loads expires in under 7 days, or cannot be read: the connector keystore (Let's Encrypt), the server certificate, the root CA in the truststore, the signing (intermediate) CA, the federation keystore and the stack admin certificate |
 
 When a check starts failing a `firing` notification is published to the SNS topic given by the `WatchdogTopicArn`
 service-stack parameter (for example the topic of an SNS stack subscribed by Rootly). The notification repeats
@@ -98,6 +98,22 @@ Each notification has a short subject (`[<stack>] FIRING: takserver-api is not r
 with `check`, `status` (`firing`/`resolved`), `severity` (`critical`/`warning`), `summary`, `description`, the
 stack, environment, hosted domain and ECS task ARN. `check`, `status` and `severity` are also set as SNS message
 attributes so subscriptions can filter on them.
+
+After each `cert` check the watchdog publishes the days each certificate has left as the `CertificateDaysRemaining`
+metric (namespace `TAK/Watchdog`, dimensions `Stack` and `Certificate`). The service stack alarms to the
+`<network-stack>-alarms` SNS topic well before the watchdog notifies:
+
+| `Certificate` | Source                                                        | Alarm under |
+| ------------- | ------------------------------------------------------------- | ----------- |
+| `connector`   | `<connector keystoreFile=...>` (Let's Encrypt)                 | 14 days     |
+| `server`      | `<security><tls keystoreFile=...>`                             | 60 days     |
+| `admin`       | `<StackName>-admin.pem`                                        | 60 days     |
+| `federation`  | `<federation-server><tls keystoreFile=...>`, when configured   | 60 days     |
+| `signing-ca`  | `<TAKServerCAConfig keystoreFile=...>` (intermediate CA)       | 180 days    |
+| `root-ca`     | Self-signed certificates in `<security><tls truststoreFile=...>` | 365 days  |
+
+Nothing renews the TAK Server certificates and CAs: an alarm means one has to be reissued by hand. The alarms keep
+their state while no metric arrives, so a stopped task does not raise them.
 
 Intervals, thresholds and the API URL can be tuned through `WATCHDOG_*` environment variables documented in
 `./watchdog.sh --help`. Run `./watchdog.sh --once` inside the task (ECS Exec) to evaluate every check once and
@@ -113,8 +129,11 @@ converts that secret into the connector keystore; until a certificate exists it 
 certificate instead.
 
 The function runs when the network stack is created, when `SubdomainPrefix` or `LetsencryptProdCert` change, and
-once a day, and renews when the stored certificate has under 30 days left. `HostedEmail` and
-`LetsencryptProdCert` are network-stack parameters. To issue a new certificate immediately:
+once a day at the `MaintenanceHour` network-stack parameter (UTC, default `9`), and renews when the stored
+certificate has under 30 days left. Loading a certificate restarts the TAK Server task, so pick an hour when few
+clients are connected. Each daily run also forces a new deployment when the running deployment is older than the
+stored certificate, which retries a rollout that failed. `HostedEmail` and `LetsencryptProdCert` are
+network-stack parameters. To issue a new certificate and restart the task immediately:
 
 ```sh
 aws lambda invoke --function-name <network-stack>-letsencrypt \
@@ -122,7 +141,8 @@ aws lambda invoke --function-name <network-stack>-letsencrypt \
 ```
 
 A failed issuance never fails the stack deploy: the error is written to the function's log group and the
-daily run tries again.
+daily run tries again. A failed daily run raises the `<network-stack>-letsencrypt-errors` alarm on the
+`<network-stack>-alarms` SNS topic.
 
 #### Persistent files: S3 Files
 

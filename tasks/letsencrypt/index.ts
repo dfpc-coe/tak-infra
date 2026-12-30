@@ -1,9 +1,9 @@
 import { Client, crypto as acmeCrypto, directory } from 'acme-client';
-import { ECSClient, UpdateServiceCommand } from '@aws-sdk/client-ecs';
+import { DescribeServicesCommand, ECSClient, UpdateServiceCommand } from '@aws-sdk/client-ecs';
 import { ChangeResourceRecordSetsCommand, Route53Client, waitUntilResourceRecordSetsChanged } from '@aws-sdk/client-route-53';
 import { GetSecretValueCommand, PutSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import type { CloudFormationCustomResourceEvent, Context } from 'aws-lambda';
-import { bundle, renewalReason } from './lib.js';
+import { bundle, renewalReason, rolloutPending } from './lib.js';
 
 const RENEW_DAYS = 30;
 const SERVICE_MISSING = ['ClusterNotFoundException', 'ServiceNotFoundException', 'ServiceNotActiveException'];
@@ -64,13 +64,15 @@ async function renew(force = false): Promise<Result> {
     const domain = env('HostedDomain');
     const production = process.env.LetsencryptProdCert === 'true';
 
+    const stored = await getSecret(env('CertSecret'));
+
     const reason = force
         ? 'forced'
-        : renewalReason(await getSecret(env('CertSecret')), { domain, production, renewDays: RENEW_DAYS });
+        : renewalReason(stored?.value, { domain, production, renewDays: RENEW_DAYS });
 
     if (!reason) {
         console.log(`ok - LetsEncrypt - Certificate for ${domain} is current`);
-        return { domain, renewed: false };
+        return { domain, renewed: false, deployed: stored ? await deploy(stored.createdAt) : false };
     }
 
     console.log(`ok - LetsEncrypt - Requesting ${production ? 'production' : 'staging'} certificate for ${domain}: ${reason}`);
@@ -103,12 +105,12 @@ async function renew(force = false): Promise<Result> {
 
     console.log(`ok - LetsEncrypt - Stored certificate for ${domain}`);
 
-    return { domain, renewed: true, reason, deployed: await deploy() };
+    return { domain, renewed: true, reason, deployed: await deploy(new Date()) };
 }
 
 async function accountKey(): Promise<string> {
     const existing = await getSecret(env('AccountSecret'));
-    if (existing) return existing;
+    if (existing) return existing.value;
 
     const key = (await acmeCrypto.createPrivateKey()).toString();
 
@@ -141,13 +143,22 @@ async function challengeRecord(action: 'UPSERT' | 'DELETE', name: string, value:
     }
 }
 
-async function deploy(): Promise<boolean> {
+async function deploy(storedAt: Date): Promise<boolean> {
+    const cluster = env('ECS_Cluster_Name');
+    const service = env('ECS_Service_Name');
+
     try {
-        await ecs.send(new UpdateServiceCommand({
-            cluster: env('ECS_Cluster_Name'),
-            service: env('ECS_Service_Name'),
-            forceNewDeployment: true
-        }));
+        const res = await ecs.send(new DescribeServicesCommand({ cluster, services: [service] }));
+        const active = res.services?.find((candidate) => candidate.status === 'ACTIVE');
+
+        if (!active) {
+            console.log('ok - LetsEncrypt - No ECS service to roll out');
+            return false;
+        }
+
+        if (!rolloutPending(active.deployments, storedAt)) return false;
+
+        await ecs.send(new UpdateServiceCommand({ cluster, service, forceNewDeployment: true }));
 
         console.log('ok - LetsEncrypt - Rolling out a new ECS task');
         return true;
@@ -161,10 +172,12 @@ async function deploy(): Promise<boolean> {
     }
 }
 
-async function getSecret(id: string): Promise<string | undefined> {
+async function getSecret(id: string): Promise<{ value: string; createdAt: Date } | undefined> {
     try {
         const res = await secrets.send(new GetSecretValueCommand({ SecretId: id }));
-        return res.SecretString || undefined;
+        if (!res.SecretString) return undefined;
+
+        return { value: res.SecretString, createdAt: res.CreatedDate ?? new Date() };
     } catch (err) {
         if (err instanceof Error && err.name === 'ResourceNotFoundException') return undefined;
         throw err;

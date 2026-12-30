@@ -12,6 +12,14 @@
 
 ### Pending Release
 
+### v2.14.0 - 2026-12-29
+
+- :rocket: The watchdog checks every certificate TAK Server loads (connector, server, root CA, signing CA, federation, stack admin) instead of only the connector keystore, and publishes the days each has left as the `CertificateDaysRemaining` metric
+- :tada: Add an alarm per certificate to the service stack and a `Certificate days remaining` dashboard widget. Alarms notify the `<network-stack>-alarms` SNS topic
+- :tada: Add an alarm for failed runs of the Let's Encrypt Lambda
+- :bug: The Let's Encrypt Lambda forces a new deployment on its next run when the running deployment is older than the stored certificate, instead of only once after issuing
+- :rocket: The Let's Encrypt Lambda runs at the new `MaintenanceHour` network-stack parameter (UTC, default `9`) so the restart that loads a renewed certificate happens at a set hour
+
 ### v2.13.0 - 2026-12-29
 
 > [!WARNING]
