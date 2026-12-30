@@ -366,20 +366,15 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         keymanager: 'SunX509'
     });
 
-    // Existing missionTls entries hold previous signing keys; replacing one invalidates its mission tokens
-    const missionTls = ensureArray(security.missionTls as XmlObject | XmlObject[] | undefined);
     const rootKeystoreFile = `${opts.takdir}/certs/files/truststore-root.jks`;
-    let rootMissionTls = missionTls.find((candidate) => candidate?._attributes?.keystoreFile === rootKeystoreFile);
-    if (!rootMissionTls) {
-        rootMissionTls = {};
-        missionTls.push(rootMissionTls);
+    const missionTls = ensureArray(security.missionTls as XmlObject | XmlObject[] | undefined)
+        .filter((candidate) => candidate?._attributes?.keystoreFile !== rootKeystoreFile);
+
+    if (missionTls.length) {
+        security.missionTls = missionTls;
+    } else {
+        delete security.missionTls;
     }
-    setAttributes(rootMissionTls, {
-        keystore: 'JKS',
-        keystoreFile: rootKeystoreFile,
-        keystorePass: 'atakatak'
-    });
-    security.missionTls = missionTls;
 }
 
 async function applyOIDCConfiguration(coreConfig: Static<typeof CoreConfigType>, opts: BuildOptions) {

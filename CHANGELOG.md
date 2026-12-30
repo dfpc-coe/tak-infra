@@ -12,6 +12,14 @@
 
 ### Pending Release
 
+### v2.15.0 - 2026-12-29
+
+- :tada: On startup, reissue the TAK Server certificate when it expires within 60 days. The new certificate keeps the private key, so mission tokens stay valid, is signed by the CA that signed the old one, and names the hosted domain as CN and SAN next to the existing SANs
+- :tada: On startup, reissue the stack admin client certificate when it expires within 60 days. The old certificate keeps working until it expires: anything that holds a copy has to fetch the new one from the `tak-admin-cert` secret
+- :bug: Store the stack admin certificate in the `tak-admin-cert` secret on every start instead of only when it is generated
+- :rocket: New stacks generate the TAK Server certificate for the hosted domain instead of `takserver`
+- :bug: Remove the `truststore-root.jks` `<missionTls>` entry from CoreConfig. It holds no private key, which made TAK Server ignore every `<missionTls>` listed after it
+
 ### v2.14.0 - 2026-12-29
 
 - :rocket: The watchdog checks every certificate TAK Server loads (connector, server, root CA, signing CA, federation, stack admin) instead of only the connector keystore, and publishes the days each has left as the `CertificateDaysRemaining` metric

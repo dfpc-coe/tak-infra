@@ -70,6 +70,8 @@ test('CoreConfig Build', async (t) => {
         _attributes: { keystore: 'JKS', keystoreFile: 'certs/files/takserver-2024.jks', keystorePass: 'atakatak' }
     },{
         _attributes: { keystore: 'JKS', keystoreFile: 'certs/files/takserver-2026.jks', keystorePass: 'atakatak' }
+    },{
+        _attributes: { keystore: 'JKS', keystoreFile: join(takdir, 'certs/files', 'truststore-root.jks'), keystorePass: 'atakatak' }
     }];
     existingConfig.Configuration.auth.ldap._attributes.url = 'ldaps://old.example.org';
     existingConfig.Configuration.repository.connection._attributes.url = 'jdbc:postgresql://old.example.org:5432/old';
@@ -115,8 +117,7 @@ test('CoreConfig Build', async (t) => {
     assert.strictEqual(coreConfig.Configuration.federation._attributes.enableFederation, 'true');
     assert.deepStrictEqual(coreConfig.Configuration.security.missionTls.map((entry: any) => entry._attributes.keystoreFile), [
         'certs/files/takserver-2024.jks',
-        'certs/files/takserver-2026.jks',
-        join(takdir, 'certs/files', 'truststore-root.jks')
+        'certs/files/takserver-2026.jks'
     ]);
     const uidInject = Array.isArray(coreConfig.Configuration.filter.injectionfilter.uidInject)
         ? coreConfig.Configuration.filter.injectionfilter.uidInject

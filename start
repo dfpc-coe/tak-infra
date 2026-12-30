@@ -152,9 +152,19 @@ fi
 
 AdminCertName="${StackName:-TAKServer}-admin"
 
+ServerCertRenew="false"
+if [ -f "/opt/tak/certs/files/takserver.jks" ] && /opt/tak/cert-renew.sh expiring "/opt/tak/certs/files/takserver.jks"; then
+    ServerCertRenew="true"
+fi
+
+AdminCertRenew="false"
+if [ -f "/opt/tak/certs/files/${AdminCertName}.pem" ] && /opt/tak/cert-renew.sh expiring "/opt/tak/certs/files/${AdminCertName}.pem"; then
+    AdminCertRenew="true"
+fi
+
 # The Root CA private key only touches the disk while a certificate has to be signed
 if [[ -n ${ROOT_CA_PRIVATE} ]]; then
-    if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ] || [ ! -f "/opt/tak/certs/files/takserver.jks" ] || [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ]; then
+    if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ] || [ ! -f "/opt/tak/certs/files/takserver.jks" ] || [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ] || [[ "${ServerCertRenew}" == "true" ]] || [[ "${AdminCertRenew}" == "true" ]]; then
         echo "ok - Root CA Private - Found in AWS Secrets Manager"
         (umask 077 && echo "${ROOT_CA_PRIVATE}" | base64 --decode > "/opt/tak/certs/files/ca-do-not-share.key")
     fi
@@ -214,7 +224,8 @@ if [[ -z ${TAK_SERVER_CERT} ]]; then
     if [ ! -f "/opt/tak/certs/files/takserver.jks" ]; then
         echo "ok - TAK Server - Generating Server Certificate"
 
-        { yes || :; } | /opt/tak/certs/makeCert.sh server takserver
+        { yes || :; } | /opt/tak/certs/makeCert.sh server "${HostedDomain}"
+        cp "/opt/tak/certs/files/${HostedDomain}.jks" /opt/tak/certs/files/takserver.jks
     fi
 
     aws secretsmanager put-secret-value \
@@ -222,15 +233,35 @@ if [[ -z ${TAK_SERVER_CERT} ]]; then
         --secret-binary fileb://files/takserver.jks || true
 fi
 
+if [[ "${ServerCertRenew}" == "true" ]]; then
+    echo "ok - TAK Server - Server Certificate expires within 60 days - Reissuing with the existing private key"
+
+    if /opt/tak/cert-renew.sh server "${HostedDomain}"; then
+        aws secretsmanager put-secret-value \
+            --secret-id "tak-server-network-${Environment}/tak-server-cert" \
+            --secret-binary fileb://files/takserver.jks > /dev/null \
+            || echo "not ok - TAK Server - Reissued Server Certificate could not be stored in Secrets Manager"
+    else
+        echo "not ok - TAK Server - Server Certificate could not be reissued"
+    fi
+fi
+
+if [[ "${AdminCertRenew}" == "true" ]] && [ -f "/opt/tak/certs/files/ca-do-not-share.key" ]; then
+    echo "ok - TAK Server - Admin Client Certificate expires within 60 days - Reissuing"
+    rm -f "/opt/tak/certs/files/${AdminCertName}".{key,csr,pem,p12,jks} "/opt/tak/certs/files/${AdminCertName}-trusted.pem"
+fi
+
 if [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ]; then
     echo "ok - TAK Server - Generating Admin Client Certificate ${AdminCertName}"
 
     { yes || :; } | /opt/tak/certs/makeCert.sh client "${AdminCertName}"
-
-    aws secretsmanager put-secret-value \
-        --secret-id tak-server-network-${Environment}/tak-admin-cert \
-        --secret-binary "fileb://files/${AdminCertName}.p12" || true
 fi
+
+aws secretsmanager put-secret-value \
+    --secret-id "tak-server-network-${Environment}/tak-admin-cert" \
+    --secret-binary "fileb://files/${AdminCertName}.p12" \
+    --client-request-token "$(sha256sum "files/${AdminCertName}.p12" | cut -c1-64)" > /dev/null \
+    || echo "not ok - TAK Server - Admin Client Certificate could not be stored in Secrets Manager"
 
 rm -f /opt/tak/certs/files/ca-do-not-share.key /opt/tak/certs/files/root-ca-do-not-share.key
 

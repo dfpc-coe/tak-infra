@@ -112,7 +112,12 @@ metric (namespace `TAK/Watchdog`, dimensions `Stack` and `Certificate`). The ser
 | `signing-ca`  | `<TAKServerCAConfig keystoreFile=...>` (intermediate CA)       | 180 days    |
 | `root-ca`     | Self-signed certificates in `<security><tls truststoreFile=...>` | 365 days  |
 
-Nothing renews the TAK Server certificates and CAs: an alarm means one has to be reissued by hand. The alarms keep
+On startup the task reissues the `server` and `admin` certificates when they expire within 60 days, so their
+alarms mean a restart is due. The server certificate keeps its private key (mission tokens stay valid), is signed
+by the CA that signed the previous one and is stored in the `tak-server-cert` secret. The admin certificate gets a
+new key and is stored in the `tak-admin-cert` secret; the previous one keeps working until it expires, so anything
+that holds a copy has to fetch the new one. Nothing renews the CAs or the federation keystore: those alarms mean
+one has to be reissued by hand. The alarms keep
 their state while no metric arrives, so a stopped task does not raise them.
 
 Intervals, thresholds and the API URL can be tuned through `WATCHDOG_*` environment variables documented in
