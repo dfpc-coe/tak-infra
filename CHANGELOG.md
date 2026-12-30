@@ -12,6 +12,11 @@
 
 ### Pending Release
 
+### v2.15.1 - 2026-12-29
+
+- :rocket: Size the TAK Server heaps from the memory of the task: 40% for the API process and 20% for the messaging process, instead of the about 16% each that TAK Server picks. `API_MAX_HEAP` and `MESSAGING_MAX_HEAP` (MB) in the task environment still override them
+- :bug: Sign the stack admin client certificate with the Intermediate CA instead of the Root CA, so it is accepted when the TAK Server truststore holds only the Intermediate CA. The Root CA private key is no longer written to disk for it
+
 ### v2.15.0 - 2026-12-29
 
 - :tada: On startup, reissue the TAK Server certificate when it expires within 60 days. The new certificate keeps the private key, so mission tokens stay valid, is signed by the CA that signed the old one, and names the hosted domain as CN and SAN next to the existing SANs

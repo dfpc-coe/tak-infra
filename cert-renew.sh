@@ -4,6 +4,7 @@
 #
 #   cert-renew.sh expiring <certificate.pem|keystore.jks>   exit 0 when the certificate expires within CERT_RENEW_DAYS
 #   cert-renew.sh server <domain>                           exit 0 when takserver.jks was reissued, 10 when it is not due
+#   cert-renew.sh client <name>                             issue <name>.pem and <name>.p12, signed by the Intermediate CA
 #
 
 set -euo pipefail
@@ -152,6 +153,68 @@ EOF
     echo "ok - Server Cert - Reissued for ${domain} ($(IFS=,; echo "${san[*]}")), $(openssl x509 -noout -enddate -in "${TMP}/server.pem")"
 }
 
+# issue_client <name>
+issue_client() {
+    local name=$1
+    local signing="${FILES}/intermediate-ca-signing.jks"
+    local subject="/C=${COUNTRY:-US}"
+
+    if [ ! -f "${signing}" ]; then
+        echo "not ok - Client Cert - Intermediate CA keystore is not available" >&2
+        return 1
+    fi
+
+    TMP="$(umask 077 && mktemp -d)"
+    trap 'rm -rf "${TMP}"' EXIT
+    umask 077
+
+    keytool -list -rfc -alias "$(key_alias "${signing}" "${CAPASS}")" -keystore "${signing}" -storepass "${CAPASS}" \
+        | awk -v dir="${TMP}" '/BEGIN CERTIFICATE/ { n++ } /BEGIN CERTIFICATE/,/END CERTIFICATE/ { print > (dir "/chain-" n ".pem") }'
+
+    export_key "${signing}" "${CAPASS}" "${TMP}/issuer.key"
+
+    [[ -z "${STATE:-}" ]] || subject+="/ST=${STATE}"
+    [[ -z "${CITY:-}" ]] || subject+="/L=${CITY}"
+    [[ -z "${ORGANIZATION:-}" ]] || subject+="/O=${ORGANIZATION}"
+    [[ -z "${ORGANIZATIONAL_UNIT:-}" ]] || subject+="/OU=${ORGANIZATIONAL_UNIT}"
+
+    printf '%s\n' \
+        'basicConstraints=critical,CA:FALSE' \
+        'keyUsage=critical, digitalSignature, keyEncipherment' \
+        'extendedKeyUsage = critical, clientAuth' > "${TMP}/client.cfg"
+
+    openssl genrsa -out "${TMP}/client.key" 4096 2> /dev/null
+    openssl req -new -key "${TMP}/client.key" -subj "${subject}/CN=${name}" -out "${TMP}/client.csr"
+
+    openssl x509 -req -sha256 -days "${VALID_DAYS}" \
+        -in "${TMP}/client.csr" -CA "${TMP}/chain-1.pem" -CAkey "${TMP}/issuer.key" \
+        -set_serial "0x$(openssl rand -hex 8)" \
+        -extfile "${TMP}/client.cfg" \
+        -out "${TMP}/client.pem" 2> /dev/null
+
+    cat "${TMP}/client.pem" "${TMP}"/chain-*.pem > "${TMP}/full.pem"
+
+    openssl pkcs12 -export \
+        -in "${TMP}/full.pem" -inkey "${TMP}/client.key" \
+        -name "${name}" -passout "pass:${PASS}" \
+        -out "${TMP}/client-openssl.p12"
+
+    # Rewritten by keytool, as makeCert.sh does, so the PKCS12 MAC is one Java reads
+    keytool -importkeystore -noprompt \
+        -srckeystore "${TMP}/client-openssl.p12" -srcstoretype PKCS12 -srcstorepass "${PASS}" \
+        -destkeystore "${TMP}/client.p12" -deststoretype PKCS12 -deststorepass "${PASS}" > /dev/null 2>&1
+
+    key_alias "${TMP}/client.p12" "${PASS}" > /dev/null
+
+    cp "${TMP}/full.pem" "${FILES}/${name}.pem.tmp"
+    chmod 644 "${FILES}/${name}.pem.tmp"
+    mv "${FILES}/${name}.pem.tmp" "${FILES}/${name}.pem"
+    cp "${TMP}/client.p12" "${FILES}/${name}.p12.tmp"
+    mv "${FILES}/${name}.p12.tmp" "${FILES}/${name}.p12"
+
+    echo "ok - Client Cert - Issued ${name}, $(openssl x509 -noout -enddate -in "${TMP}/client.pem")"
+}
+
 case "${1:-}" in
     expiring)
         if [[ "$2" == *.jks ]]; then
@@ -163,8 +226,11 @@ case "${1:-}" in
     server)
         renew_server "$2"
         ;;
+    client)
+        issue_client "$2"
+        ;;
     *)
-        echo "usage: cert-renew.sh expiring <certificate.pem|keystore.jks> | server <domain>" >&2
+        echo "usage: cert-renew.sh expiring <certificate.pem|keystore.jks> | server <domain> | client <name>" >&2
         exit 1
         ;;
 esac

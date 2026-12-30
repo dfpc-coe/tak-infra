@@ -164,7 +164,7 @@ fi
 
 # The Root CA private key only touches the disk while a certificate has to be signed
 if [[ -n ${ROOT_CA_PRIVATE} ]]; then
-    if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ] || [ ! -f "/opt/tak/certs/files/takserver.jks" ] || [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ] || [[ "${ServerCertRenew}" == "true" ]] || [[ "${AdminCertRenew}" == "true" ]]; then
+    if [ ! -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ] || [ ! -f "/opt/tak/certs/files/takserver.jks" ] || [[ "${ServerCertRenew}" == "true" ]]; then
         echo "ok - Root CA Private - Found in AWS Secrets Manager"
         (umask 077 && echo "${ROOT_CA_PRIVATE}" | base64 --decode > "/opt/tak/certs/files/ca-do-not-share.key")
     fi
@@ -246,7 +246,7 @@ if [[ "${ServerCertRenew}" == "true" ]]; then
     fi
 fi
 
-if [[ "${AdminCertRenew}" == "true" ]] && [ -f "/opt/tak/certs/files/ca-do-not-share.key" ]; then
+if [[ "${AdminCertRenew}" == "true" ]] && [ -f "/opt/tak/certs/files/intermediate-ca-signing.jks" ]; then
     echo "ok - TAK Server - Admin Client Certificate expires within 60 days - Reissuing"
     rm -f "/opt/tak/certs/files/${AdminCertName}".{key,csr,pem,p12,jks} "/opt/tak/certs/files/${AdminCertName}-trusted.pem"
 fi
@@ -254,7 +254,7 @@ fi
 if [ ! -f "/opt/tak/certs/files/${AdminCertName}.p12" ]; then
     echo "ok - TAK Server - Generating Admin Client Certificate ${AdminCertName}"
 
-    { yes || :; } | /opt/tak/certs/makeCert.sh client "${AdminCertName}"
+    /opt/tak/cert-renew.sh client "${AdminCertName}"
 fi
 
 aws secretsmanager put-secret-value \
@@ -319,6 +319,18 @@ java -jar /opt/tak/db-utils/SchemaManager.jar upgrade
 
 echo "ok - TAK Server - Registering Admin Client Certificate"
 npx tsx AdminCert.ts "/opt/tak/certs/files/${AdminCertName}.pem" "${AdminCertName}"
+
+# TAK Server gives the API and messaging processes about 16% of memory each, which the API process outgrows
+MemoryMB=$(( $(awk '/MemTotal/ { print $2 }' /proc/meminfo) / 1024 ))
+MemoryLimit=$(cat /sys/fs/cgroup/memory.max 2> /dev/null || true)
+if [[ "${MemoryLimit}" =~ ^[0-9]+$ ]] && (( MemoryLimit / 1048576 < MemoryMB )); then
+    MemoryMB=$(( MemoryLimit / 1048576 ))
+fi
+
+export API_MAX_HEAP="${API_MAX_HEAP:-$(( MemoryMB * 40 / 100 ))}"
+export MESSAGING_MAX_HEAP="${MESSAGING_MAX_HEAP:-$(( MemoryMB * 20 / 100 ))}"
+
+echo "ok - TAK Server - Heap: ${API_MAX_HEAP} MB API, ${MESSAGING_MAX_HEAP} MB Messaging of ${MemoryMB} MB"
 
 echo "ok - TAK Server - Starting server"
 /opt/tak/configureInDocker.sh init &
