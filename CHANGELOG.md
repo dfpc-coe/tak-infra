@@ -12,6 +12,11 @@
 
 ### Pending Release
 
+### v2.17.0 - 2026-12-30
+
+- :rocket: Remove the `DatabaseVersion` network-stack parameter: the database is always Aurora PostgreSQL `18.7`. A cluster on an older 18.x release is upgraded in place by the next network stack update
+- :tada: Add `Top Errors`, `5XX Requests` and `Recent Errors` tables to the service dashboard, read from the TAK Server logs that the `logs` container ships
+
 ### v2.16.0 - 2026-12-30
 
 - :rocket: Delete rotated TAK Server log archives (`/opt/tak/logs/*.log.gz`) older than 7 days every hour, instead of keeping the 90 days TAK Server does. `LOG_ARCHIVE_DAYS` in the task environment overrides the number of days

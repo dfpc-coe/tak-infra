@@ -14,11 +14,6 @@ export default {
                 'db.r7g.large',
                 'db.r7g.xlarge'
             ]
-        },
-        DatabaseVersion: {
-            Description: 'PostgreSQL database engine version',
-            Type: 'String',
-            Default: '18.6'
         }
     },
     Resources: {
@@ -68,7 +63,7 @@ export default {
             Type: 'AWS::RDS::DBClusterParameterGroup',
             Properties: {
                 Description: cf.join([cf.stackName, ' Aurora PostgreSQL Cluster Parameter Group']),
-                Family: cf.join(['aurora-postgresql', cf.select(0, cf.split('.', cf.ref('DatabaseVersion')))]),
+                Family: 'aurora-postgresql18',
                 Parameters: {
                     'rds.logical_replication': '1',
                     'log_connections': 'receipt,authentication,authorization',
@@ -83,7 +78,7 @@ export default {
             UpdateReplacePolicy: 'Snapshot',
             Properties: {
                 Engine: 'aurora-postgresql',
-                EngineVersion: cf.ref('DatabaseVersion'),
+                EngineVersion: '18.7',
                 EngineMode: 'provisioned',
                 DatabaseName: 'takserver',
                 Port: 5432,

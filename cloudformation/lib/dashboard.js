@@ -261,6 +261,68 @@ export default {
                             stacked: false,
                             view: 'table'
                         }
+                    }, {
+                        type: 'log',
+                        x: 0,
+                        y: 42,
+                        width: 24,
+                        height: 6,
+                        properties: {
+                            title: 'Top Errors',
+                            query: `
+                                SOURCE '$\{LogGroup}'
+                                    | filter @logStream like "$\{AWS::StackName}/takserver-" and @logStream not like "/takserver-api-access/"
+                                    | parse @message /^\\S+ \\[[^\\]]*\\] +(?<level>[A-Z]+) +(?<logger>\\S+) - (?<detail>[^\\n]*)/
+                                    | filter level = "ERROR"
+                                    | stats count(*) as occurrences, latest(@timestamp) as last, latest(detail) as example by logger
+                                    | sort occurrences desc
+                                    | display occurrences, logger, fromMillis(last) as lastSeen, example
+                            `,
+                            region: '${AWS::Region}',
+                            stacked: false,
+                            view: 'table'
+                        }
+                    }, {
+                        type: 'log',
+                        x: 0,
+                        y: 48,
+                        width: 24,
+                        height: 6,
+                        properties: {
+                            title: '5XX Requests',
+                            query: `
+                                SOURCE '$\{LogGroup}'
+                                    | filter @logStream like "$\{AWS::StackName}/takserver-api-access/"
+                                    | parse @message 'request: method=* uri="*" response: statuscode=* bytes=* duration=*(ms) client: remoteip=* user=* useragent="*"' as method, uri, statusCode, bytes, duration, remoteIp, user, userAgent
+                                    | filter statusCode >= 500 and statusCode <= 599
+                                    | stats count(*) as requests, latest(@timestamp) as last, max(duration) as maxDuration by statusCode, method, uri, user, remoteIp
+                                    | sort requests desc
+                                    | display requests, statusCode, method, uri, user, remoteIp, maxDuration, fromMillis(last) as lastSeen
+                            `,
+                            region: '${AWS::Region}',
+                            stacked: false,
+                            view: 'table'
+                        }
+                    }, {
+                        type: 'log',
+                        x: 0,
+                        y: 54,
+                        width: 24,
+                        height: 6,
+                        properties: {
+                            title: 'Recent Errors',
+                            query: `
+                                SOURCE '$\{LogGroup}'
+                                    | filter @logStream like "$\{AWS::StackName}/takserver-" and @logStream not like "/takserver-api-access/"
+                                    | parse @message /^\\S+ \\[[^\\]]*\\] +(?<level>[A-Z]+) +(?<logger>\\S+) - /
+                                    | filter level = "ERROR"
+                                    | sort @timestamp desc
+                                    | display @timestamp, @message, @logStream
+                            `,
+                            region: '${AWS::Region}',
+                            stacked: false,
+                            view: 'table'
+                        }
                     }]
                 }), {
                     LoadBalancerFullName: cf.select(1, cf.split('loadbalancer/', cf.importValue(cf.join(['tak-server-network-', cf.ref('Environment'), '-elb'])))),
