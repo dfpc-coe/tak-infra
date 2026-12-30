@@ -83,6 +83,16 @@ export default {
                 Type: 'network',
                 IpAddressType: 'dualstack',
                 SecurityGroups: [cf.ref('ELBSecurityGroup')],
+                LoadBalancerAttributes: [{
+                    Key: 'access_logs.s3.enabled',
+                    Value: true
+                },{
+                    Key: 'access_logs.s3.bucket',
+                    Value: cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-bucket']))
+                },{
+                    Key: 'access_logs.s3.prefix',
+                    Value: cf.stackName
+                }],
                 Subnets:  [
                     cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-subnet-public-a'])),
                     cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-subnet-public-b']))

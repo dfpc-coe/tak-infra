@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v2.17.1 - 2026-12-30
+
+- :rocket: The NLB writes access logs to the VPC's log bucket. Access logs record TLS listeners only, so the current TCP listeners write none
+
 ### v2.17.0 - 2026-12-30
 
 - :rocket: Remove the `DatabaseVersion` network-stack parameter: the database is always Aurora PostgreSQL `18.7`. A cluster on an older 18.x release is upgraded in place by the next network stack update
