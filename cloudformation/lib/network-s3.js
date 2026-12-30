@@ -11,6 +11,19 @@ export default {
                 VersioningConfiguration: {
                     Status: 'Enabled'
                 },
+                LifecycleConfiguration: {
+                    Rules: [{
+                        Id: 'expire-noncurrent',
+                        Status: 'Enabled',
+                        NoncurrentVersionExpiration: {
+                            NoncurrentDays: 30
+                        },
+                        ExpiredObjectDeleteMarker: true,
+                        AbortIncompleteMultipartUpload: {
+                            DaysAfterInitiation: 7
+                        }
+                    }]
+                },
                 BucketEncryption: {
                     ServerSideEncryptionConfiguration: [{
                         BucketKeyEnabled: true,
@@ -30,6 +43,30 @@ export default {
                     BlockPublicPolicy: true,
                     IgnorePublicAcls: true,
                     RestrictPublicBuckets: true
+                }
+            }
+        },
+        FilesBucketPolicy: {
+            Type: 'AWS::S3::BucketPolicy',
+            Properties: {
+                Bucket: cf.ref('FilesBucket'),
+                PolicyDocument: {
+                    Version: '2012-10-17',
+                    Statement: [{
+                        Sid: 'DenyInsecureTransport',
+                        Effect: 'Deny',
+                        Principal: '*',
+                        Action: 's3:*',
+                        Resource: [
+                            cf.getAtt('FilesBucket', 'Arn'),
+                            cf.join([cf.getAtt('FilesBucket', 'Arn'), '/*'])
+                        ],
+                        Condition: {
+                            Bool: {
+                                'aws:SecureTransport': 'false'
+                            }
+                        }
+                    }]
                 }
             }
         },

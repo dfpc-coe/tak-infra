@@ -314,10 +314,9 @@ export default {
                     LogConfiguration: {
                         LogDriver: 'awslogs',
                         Options: {
-                            'awslogs-group': cf.stackName,
+                            'awslogs-group': cf.join(['tak-server-network-', cf.ref('Environment')]),
                             'awslogs-region': cf.region,
-                            'awslogs-stream-prefix': cf.stackName,
-                            'awslogs-create-group': true
+                            'awslogs-stream-prefix': cf.stackName
                         }
                     },
                     Essential: true
@@ -367,12 +366,17 @@ export default {
                         },{
                             Effect: 'Allow',
                             Action: [
-                                'secretsmanager:Describe*',
-                                'secretsmanager:Get*',
-                                'secretsmanager:List*'
+                                'secretsmanager:GetSecretValue'
                             ],
                             Resource: [
-                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/*'])
+                                // Secret ARNs end in a random suffix: tak-server-network-cotak-staging/root-ca/revoke-m43Ei7
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-int-ca-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-server-cert-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/truststore-root-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/truststore-int-ca-*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/root-ca/*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/intermediate-ca/*']),
+                                cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/letsencrypt/cert-*'])
                             ]
                         },{
                             Effect: 'Allow',
@@ -380,7 +384,6 @@ export default {
                                 'secretsmanager:Put*'
                             ],
                             Resource: [
-                                // Secret ARNs end in a random suffix: tak-server-network-cotak-staging/root-ca/revoke-m43Ei7
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-admin-cert-*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-int-ca-*']),
                                 cf.join(['arn:', cf.partition, ':secretsmanager:', cf.region, ':', cf.accountId, ':secret:tak-server-network-', cf.ref('Environment'), '/tak-server-cert-*']),
@@ -455,12 +458,10 @@ export default {
                         Statement: [{
                             Effect: 'Allow',
                             Action: [
-                                'logs:CreateLogGroup',
                                 'logs:CreateLogStream',
-                                'logs:PutLogEvents',
-                                'logs:DescribeLogStreams'
+                                'logs:PutLogEvents'
                             ],
-                            Resource: [cf.join(['arn:', cf.partition, ':logs:*:*:*'])]
+                            Resource: [cf.join(['arn:', cf.partition, ':logs:', cf.region, ':', cf.accountId, ':log-group:tak-server-network-', cf.ref('Environment'), ':*'])]
                         },{
                             Effect: 'Allow',
                             Action: [

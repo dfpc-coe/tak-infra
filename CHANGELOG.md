@@ -12,6 +12,21 @@
 
 ### Pending Release
 
+### v2.13.0 - 2026-12-29
+
+> [!WARNING]
+> This release requires the VPC stack to be on v2.22.2 or higher, which allows the Let's Encrypt Lambda to pull its
+> image from the `-takserver` repository. Update the VPC stack before the network stack.
+
+- :rocket: Run the TAK Server container as the unprivileged `tak` user
+- :rocket: Download `AmazonRootCA1.pem` when the image is built instead of when the task starts, and fail the build if it does not match the pinned SHA256
+- :rocket: The Let's Encrypt Lambda can only change Route 53 records when the request carries the challenge record name and type, and can only use the KMS key for its two secrets
+- :rocket: The task role can only read the certificate secrets it loads, no longer the Let's Encrypt account key, database or CoreConfig secrets
+- :bug: Write task logs to the network stack log group so the 30 day retention applies - update the network stack before the service stack
+- :rocket: Expire noncurrent object versions of the files bucket after 30 days and deny requests to it that do not use TLS
+- :rocket: Pin GitHub Actions to commit SHAs, set workflow token permissions and let Dependabot update the pins
+- :tada: Add a CloudWatch dashboard to the service stack: clients, messages, HTTP status, load balancer, CPU, memory, JVM heap, database pool, logged errors and startup/watchdog failures
+
 ### v2.12.0 - 2026-12-29
 
 - :arrow_up: Update TAK Server to `5.10-DEV-57` (prod) and `5.10-DEV-70` (staging), which publish CloudWatch metrics again and log HTTP access durations in milliseconds

@@ -19,10 +19,22 @@ RUN case "$(dpkg --print-architecture)" in \
     && rm node.tar.gz
 
 ENV HOME=/opt/tak
-WORKDIR $HOME
 
-COPY ./ $HOME/
-COPY ./conf/ /opt/tak-conf/
+RUN groupadd --gid 1000 tak \
+    && useradd --uid 1000 --gid tak --home-dir $HOME --no-create-home --shell /bin/bash tak \
+    && mkdir -p $HOME /opt/tak-conf \
+    && chown tak:tak $HOME /opt/tak-conf
+
+WORKDIR $HOME
+USER tak
+
+ENV AMAZON_ROOT_CA_SHA256=2c43952ee9e000ff2acc4e2ed0897c0a72ad5fa72c3d934e81741cbd54f05bd1
+
+RUN curl -fsSL --proto '=https' --proto-redir '=https' --retry 5 --retry-all-errors -o AmazonRootCA1.pem "https://www.amazontrust.com/repository/AmazonRootCA1.pem" \
+    && echo "${AMAZON_ROOT_CA_SHA256}  AmazonRootCA1.pem" | sha256sum -c -
+
+COPY --chown=tak:tak ./ $HOME/
+COPY --chown=tak:tak ./conf/ /opt/tak-conf/
 
 EXPOSE 443
 EXPOSE 8443
@@ -52,7 +64,8 @@ RUN TAK_DIR="$(echo "${TAK_VERSION}" | sed -E 's/(-[0-9]+)-[0-9a-f]{7,}$/\1/')" 
     && rm "./${TAK_VERSION}.zip" \
     && rm -rf "./${TAK_DIR}/docker" \
     && cp -a "./${TAK_DIR}/tak/." ./ \
-    && rm -rf "./${TAK_DIR}"
+    && rm -rf "./${TAK_DIR}" \
+    && mkdir -p ./certs/files ./config-persist
 
 RUN npm install --no-progress --loglevel error
 

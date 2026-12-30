@@ -8,6 +8,7 @@ import { createPublicKey, randomUUID } from 'node:crypto';
 import type { JsonWebKeyInput } from 'node:crypto';
 import { toPem } from 'jks-js';
 import { execSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import * as xmljs from '@tak-ps/xml-js';
 
 type BuildOptions = {
@@ -166,10 +167,9 @@ async function ensureAmazonRootStore(opts: BuildOptions, shouldValidateKeystores
     }
 
     // Get AWS Root CA as the LDAP Stack is behind an NLB with an AWS Cert.
-    const amazonRootCert = await (await fetch('https://www.amazontrust.com/repository/AmazonRootCA1.pem')).text();
-    await fsp.writeFile(`${opts.tmpdir}/AmazonRootCA1.pem`, amazonRootCert);
+    const amazonRootPem = fileURLToPath(new URL('./AmazonRootCA1.pem', import.meta.url));
 
-    execSync(`yes | keytool -import -file ${opts.tmpdir}/AmazonRootCA1.pem -alias AWS -deststoretype JKS -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootJksPath}`, {
+    execSync(`yes | keytool -import -file ${amazonRootPem} -alias AWS -deststoretype JKS -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootJksPath}`, {
         stdio: 'inherit'
     });
 }

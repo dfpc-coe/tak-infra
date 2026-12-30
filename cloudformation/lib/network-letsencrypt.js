@@ -72,6 +72,10 @@ export default {
                                 'ForAllValues:StringEquals': {
                                     'route53:ChangeResourceRecordSetsNormalizedRecordNames': [cf.join(['_acme-challenge.', hostedDomain])],
                                     'route53:ChangeResourceRecordSetsRecordTypes': ['TXT']
+                                },
+                                Null: {
+                                    'route53:ChangeResourceRecordSetsNormalizedRecordNames': 'false',
+                                    'route53:ChangeResourceRecordSetsRecordTypes': 'false'
                                 }
                             }
                         },{
@@ -94,7 +98,16 @@ export default {
                                 'kms:Decrypt',
                                 'kms:GenerateDataKey'
                             ],
-                            Resource: cf.getAtt('KMS', 'Arn')
+                            Resource: cf.getAtt('KMS', 'Arn'),
+                            Condition: {
+                                StringEquals: {
+                                    'kms:ViaService': cf.join(['secretsmanager.', cf.region, '.amazonaws.com']),
+                                    'kms:EncryptionContext:SecretARN': [
+                                        cf.ref('LetsEncryptCertSecret'),
+                                        cf.ref('LetsEncryptAccountSecret')
+                                    ]
+                                }
+                            }
                         },{
                             Effect: 'Allow',
                             Action: 'ecs:UpdateService',
