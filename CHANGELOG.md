@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+### v2.15.2 - 2026-12-29
+
+- :bug: Use Metadata endpoint for sizing the TAK Server heaps instead of the task environment
+
 ### v2.15.1 - 2026-12-29
 
 - :rocket: Size the TAK Server heaps from the memory of the task: 40% for the API process and 20% for the messaging process, instead of the about 16% each that TAK Server picks. `API_MAX_HEAP` and `MESSAGING_MAX_HEAP` (MB) in the task environment still override them
