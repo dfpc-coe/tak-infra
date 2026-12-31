@@ -6,8 +6,7 @@ import type { Static } from '@sinclair/typebox';
 import CoreConfigType from './src/CoreConfigType.js';
 import { createPublicKey, randomUUID } from 'node:crypto';
 import type { JsonWebKeyInput } from 'node:crypto';
-import { toPem } from 'jks-js';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as xmljs from '@tak-ps/xml-js';
 
@@ -265,7 +264,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         networkAttributes.serverId = randomUUID();
     }
 
-    const letsEncryptKeystore = `${opts.takdir}/certs/files/${opts.domain}/letsencrypt.jks`;
+    const letsEncryptKeystore = `${opts.takdir}/certs/files/${opts.domain}/letsencrypt.p12`;
     const connectorDefaults = {
         enableNonAdminUI: false,
         enableAdminUI: true,
@@ -275,7 +274,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
     setAttributes(upsertNamedConnector(configuration, 'https'), {
         port: 8443,
         _name: 'https',
-        keystore: 'JKS',
+        keystore: 'PKCS12',
         keystoreFile: letsEncryptKeystore,
         keystorePass: 'atakatak'
     }, connectorDefaults);
@@ -284,7 +283,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         port: 8446,
         clientAuth: 'false',
         _name: 'cert_https',
-        keystore: 'JKS',
+        keystore: 'PKCS12',
         keystoreFile: letsEncryptKeystore,
         keystorePass: 'atakatak'
     }, connectorDefaults);
@@ -662,9 +661,14 @@ function validateKeystore(takdir: string, file: string, pass?: string) {
     if (pass === undefined) return;
 
     try {
-        toPem(fs.readFileSync(resolved), pass);
+        execFileSync('keytool', ['-list', '-keystore', resolved, '-storepass:env', 'KEYSTORE_PASS'], {
+            env: { ...process.env, KEYSTORE_PASS: pass },
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8'
+        });
     } catch (err) {
-        throw new Error(`Failed to read keystore ${resolved}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+        const output = (err as { stdout?: string }).stdout?.trim();
+        throw new Error(`Failed to read keystore ${resolved}: ${output || (err instanceof Error ? err.message : String(err))}`, { cause: err });
     }
 }
 

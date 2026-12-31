@@ -36,7 +36,7 @@ test('CoreConfig Build', async (t) => {
     });
 
     const keystoreFiles = [
-        join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.jks'),
+        join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.p12'),
         join(takdir, 'certs/files', 'intermediate-ca-signing.jks'),
         join(takdir, 'certs/files', 'takserver.jks'),
         join(takdir, 'certs/files', 'truststore-intermediate-ca.jks'),
@@ -336,7 +336,8 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
 
     const httpsConnector = coreConfig.Configuration.network.connector.find((c: any) => c._attributes._name === 'https');
     assert.strictEqual(httpsConnector._attributes.enableNonAdminUI, 'true');
-    assert.strictEqual(httpsConnector._attributes.keystoreFile, join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.jks'));
+    assert.strictEqual(httpsConnector._attributes.keystoreFile, join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.p12'));
+    assert.strictEqual(httpsConnector._attributes.keystore, 'PKCS12');
 });
 
 test('CoreConfig Build keeps XML special characters in attributes escaped', async (t) => {

@@ -265,18 +265,32 @@ aws secretsmanager put-secret-value \
 
 rm -f /opt/tak/certs/files/ca-do-not-share.key /opt/tak/certs/files/root-ca-do-not-share.key
 
-# Always rebuild the TAK keystore from the current LetsEncrypt cert so renewals are picked up
+# Always rebuild the connector keystore from the current LetsEncrypt cert so renewals are picked up
 # If no LetsEncrypt certs exist, use the self-signed ones
 LETSENCRYPT_CERT=$(aws secretsmanager get-secret-value --secret-id tak-server-network-${Environment}/letsencrypt/cert --query SecretString --output text 2> /dev/null) || true
+LETSENCRYPT_P12="/opt/tak/certs/files/${HostedDomain}/letsencrypt.p12"
+
+mkdir -p "$(dirname "${LETSENCRYPT_P12}")"
+rm -f "/opt/tak/certs/files/${HostedDomain}/letsencrypt.jks"
 
 if [[ -n "${LETSENCRYPT_CERT}" ]]; then
-    echo "ok - TAK Server - Converting LetsEncrypt certs to TAK format"
-    /opt/tak/letsencrypt-to-jks.sh <<< "${LETSENCRYPT_CERT}" || echo "not ok - TAK Server - LetsEncrypt cert conversion failed"
+    echo "ok - TAK Server - Converting LetsEncrypt certs to PKCS12"
+
+    if (umask 077 && openssl pkcs12 -export -name "${HostedDomain}" -passout "pass:atakatak" -out "${LETSENCRYPT_P12}.tmp" <<< "${LETSENCRYPT_CERT}"); then
+        mv "${LETSENCRYPT_P12}.tmp" "${LETSENCRYPT_P12}"
+    else
+        rm -f "${LETSENCRYPT_P12}.tmp"
+        echo "not ok - TAK Server - LetsEncrypt cert conversion failed"
+    fi
 fi
 
-if [ ! -f "/opt/tak/certs/files/${HostedDomain}/letsencrypt.jks" ]; then
+if [ ! -f "${LETSENCRYPT_P12}" ]; then
     echo "ok - TAK Server - Using self-signed certs instead of LetsEncrypt certs"
-    cp /opt/tak/certs/files/takserver.jks /opt/tak/certs/files/${HostedDomain}/letsencrypt.jks || true
+
+    keytool -importkeystore -noprompt \
+        -srckeystore /opt/tak/certs/files/takserver.jks -srcstorepass "atakatak" \
+        -destkeystore "${LETSENCRYPT_P12}" -deststoretype PKCS12 -deststorepass "atakatak" > /dev/null 2>&1 \
+        || echo "not ok - TAK Server - Self-signed connector keystore could not be created"
 fi
 
 if [[ -n "${LDAP_SECURE_URL:-}" ]] && [[ -n "${LDAP_SERVICE_USER:-}" ]] && [[ -n "${LDAP_SERVICE_USER_PASSWORD:-}" ]]; then

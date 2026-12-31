@@ -192,8 +192,8 @@ export default {
             Type: 'AWS::ECS::TaskDefinition',
             Properties: {
                 Family: cf.stackName,
-                Cpu: 1024 * 4,
-                Memory: 4096 * 4,
+                Cpu: cf.join(['{{resolve:ssm:/tak-server-network-', cf.ref('Environment'), '/task-cpu}}']),
+                Memory: cf.join(['{{resolve:ssm:/tak-server-network-', cf.ref('Environment'), '/task-memory}}']),
                 NetworkMode: 'awsvpc',
                 RequiresCompatibilities: ['FARGATE'],
                 RuntimePlatform: {

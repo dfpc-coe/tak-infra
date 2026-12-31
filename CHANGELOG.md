@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+- :rocket: The `https` and `cert_https` connectors load the LetsEncrypt certificate as `letsencrypt.p12` (`keystore="PKCS12"`). `letsencrypt-to-jks.sh` and the `jks-js` dependency are removed; keystores are validated with `keytool`
+- :rocket: `HighAvailability` on the network stack now also sizes the TAK Server task: 8 vCPU / 32 GB when `true`, 4 vCPU / 16 GB otherwise. The service stack reads the size from SSM parameters of the network stack - update the network stack before the service stack
+
 ### v2.17.1 - 2026-12-30
 
 - :rocket: The NLB writes access logs to the VPC's log bucket. Access logs record TLS listeners only, so the current TCP listeners write none
