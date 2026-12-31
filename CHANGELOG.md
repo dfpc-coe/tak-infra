@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+### v2.18.0 - 2026-12-31
+
+- :arrow_up: Update TAK Server to `5.10-DEV-58` (prod) and `5.10-DEV-71` (staging), which support TLS 1.3 on LDAP connections
 - :rocket: The LDAP truststore holding the Amazon Root CA is generated as `aws-root-ca.p12` (`ldapsTruststore="PKCS12"`)
 - :rocket: The `https` and `cert_https` connectors load the LetsEncrypt certificate as `letsencrypt.p12` (`keystore="PKCS12"`). `letsencrypt-to-jks.sh` and the `jks-js` dependency are removed; keystores are validated with `keytool`
 - :rocket: `HighAvailability` on the network stack now also sizes the TAK Server task: 8 vCPU / 32 GB when `true`, 4 vCPU / 16 GB otherwise. The service stack reads the size from SSM parameters of the network stack - update the network stack before the service stack
