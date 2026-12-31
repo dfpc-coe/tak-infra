@@ -132,7 +132,8 @@ export async function build(
         })
     ]);
 
-    await fsp.copyFile(`${opts.tmpdir}/AmazonRootCA1.jks`, `${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`);
+    await fsp.copyFile(`${opts.tmpdir}/AmazonRootCA1.p12`, `${opts.takdir}/certs/amazon-certs/aws-root-ca.p12`);
+    await fsp.rm(`${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`, { force: true });
     await ensureCanonicalCoreConfig(runtimeCoreConfigPath, canonicalCoreConfigPath, opts.initialCoreConfigXml);
 
     console.log('ok - TAK Server - Loading canonical CoreConfig.xml from EFS');
@@ -154,21 +155,21 @@ export async function build(
 }
 
 async function ensureAmazonRootStore(opts: BuildOptions, shouldValidateKeystores: boolean) {
-    const amazonRootJksPath = `${opts.tmpdir}/AmazonRootCA1.jks`;
+    const amazonRootStorePath = `${opts.tmpdir}/AmazonRootCA1.p12`;
 
-    if (await pathExists(amazonRootJksPath)) {
+    if (await pathExists(amazonRootStorePath)) {
         return;
     }
 
     if (!shouldValidateKeystores) {
-        await fsp.writeFile(amazonRootJksPath, '');
+        await fsp.writeFile(amazonRootStorePath, '');
         return;
     }
 
     // Get AWS Root CA as the LDAP Stack is behind an NLB with an AWS Cert.
     const amazonRootPem = fileURLToPath(new URL('./AmazonRootCA1.pem', import.meta.url));
 
-    execSync(`yes | keytool -import -file ${amazonRootPem} -alias AWS -deststoretype JKS -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootJksPath}`, {
+    execSync(`yes | keytool -import -file ${amazonRootPem} -alias AWS -deststoretype PKCS12 -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootStorePath}`, {
         stdio: 'inherit'
     });
 }
@@ -307,8 +308,8 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         userObjectClass: 'user',
         groupBaseRDN: `ou=groups,${opts.ldap.dn}`,
         userBaseRDN: `ou=users,${opts.ldap.dn}`,
-        ldapsTruststore: 'JKS',
-        ldapsTruststoreFile: `${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`,
+        ldapsTruststore: 'PKCS12',
+        ldapsTruststoreFile: `${opts.takdir}/certs/amazon-certs/aws-root-ca.p12`,
         ldapsTruststorePass: 'INTENTIONALLY_NOT_SENSITIVE',
         roleAttribute: 'memberOf'
     }, {

@@ -8,7 +8,7 @@
         <announce/>
     </network>
     <auth default="ldap" x509groups="true" x509addAnonymous="false" x509useGroupCache="true" x509useGroupCacheDefaultActive="true" x509checkRevocation="true" x509requireCertInDb="true">
-        <ldap url="REPLACE_ME" userstring="REPLACE_ME" updateinterval="60" groupprefix="" groupNameExtractorRegex="CN=(.*?)(?:,|$)" style="DS" serviceAccountDN="REPLACE_ME" serviceAccountCredential="REPLACE_ME" groupObjectClass="groupOfNames" groupBaseRDN="REPLACE_ME" ldapsTruststore="JKS" ldapsTruststoreFile="REPLACE_ME" ldapsTruststorePass="REPLACE_ME" enableConnectionPool="false"/>
+        <ldap url="REPLACE_ME" userstring="REPLACE_ME" updateinterval="60" groupprefix="" groupNameExtractorRegex="CN=(.*?)(?:,|$)" style="DS" serviceAccountDN="REPLACE_ME" serviceAccountCredential="REPLACE_ME" groupObjectClass="groupOfNames" groupBaseRDN="REPLACE_ME" ldapsTruststore="PKCS12" ldapsTruststoreFile="REPLACE_ME" ldapsTruststorePass="REPLACE_ME" enableConnectionPool="false"/>
         <File location="UserAuthenticationFile.xml"/>
         <oauth oauthUseGroupCache="true"/>
     </auth>
