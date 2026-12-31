@@ -29,7 +29,6 @@
         "@openaddresses/cloudfriend": "^7.0.0",
         "@sinclair/typebox": "^0.34.33",
         "@tak-ps/xml-js": "^3.0.0",
-        "jks-js": "^1.1.4",
         "pg": "^8.23.1"
     },
     "devDependencies": {

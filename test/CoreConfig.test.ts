@@ -36,7 +36,7 @@ test('CoreConfig Build', async (t) => {
     });
 
     const keystoreFiles = [
-        join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.jks'),
+        join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.p12'),
         join(takdir, 'certs/files', 'intermediate-ca-signing.jks'),
         join(takdir, 'certs/files', 'takserver.jks'),
         join(takdir, 'certs/files', 'truststore-intermediate-ca.jks'),
@@ -49,7 +49,7 @@ test('CoreConfig Build', async (t) => {
     }));
 
     await fsp.mkdir(canonicalConfigDir, { recursive: true });
-    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     const existingConfig = xmljs.xml2js(await fsp.readFile('./CoreConfig.base.xml', 'utf-8'), {
         compact: true
@@ -113,6 +113,8 @@ test('CoreConfig Build', async (t) => {
     assert.strictEqual(coreConfig.Configuration.network._attributes.version, REQUIRED_ENV.TAK_VERSION);
     assert.strictEqual(coreConfig.Configuration.network._attributes.cloudwatchName, REQUIRED_ENV.StackName);
     assert.strictEqual(coreConfig.Configuration.auth.ldap._attributes.url, REQUIRED_ENV.LDAP_SECURE_URL);
+    assert.strictEqual(coreConfig.Configuration.auth.ldap._attributes.ldapsTruststore, 'PKCS12');
+    assert.strictEqual(coreConfig.Configuration.auth.ldap._attributes.ldapsTruststoreFile, join(takdir, 'certs/amazon-certs/aws-root-ca.p12'));
     assert.strictEqual(coreConfig.Configuration.repository.connection._attributes.url, `jdbc:${REQUIRED_ENV.PostgresURL}`);
     assert.strictEqual(coreConfig.Configuration.federation._attributes.enableFederation, 'true');
     assert.deepStrictEqual(coreConfig.Configuration.security.missionTls.map((entry: any) => entry._attributes.keystoreFile), [
@@ -157,7 +159,7 @@ test('CoreConfig Build seeds canonical config from initial secret', async (t) =>
         ]);
     });
 
-    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     const initialConfig = xmljs.xml2js(await fsp.readFile('./CoreConfig.base.xml', 'utf-8'), {
         compact: true
@@ -216,7 +218,7 @@ test('CoreConfig Build generates from base when no config is present', async (t)
         ]);
     });
 
-    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     await build({
         takdir,
@@ -269,7 +271,7 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
     });
 
     await fsp.mkdir(canonicalConfigDir, { recursive: true });
-    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     const existingConfig = xmljs.xml2js(await fsp.readFile('./CoreConfig.base.xml', 'utf-8'), {
         compact: true
@@ -336,7 +338,8 @@ test('CoreConfig Build preserves operator and server edits outside managed attri
 
     const httpsConnector = coreConfig.Configuration.network.connector.find((c: any) => c._attributes._name === 'https');
     assert.strictEqual(httpsConnector._attributes.enableNonAdminUI, 'true');
-    assert.strictEqual(httpsConnector._attributes.keystoreFile, join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.jks'));
+    assert.strictEqual(httpsConnector._attributes.keystoreFile, join(takdir, 'certs/files', REQUIRED_ENV.HostedDomain, 'letsencrypt.p12'));
+    assert.strictEqual(httpsConnector._attributes.keystore, 'PKCS12');
 });
 
 test('CoreConfig Build keeps XML special characters in attributes escaped', async (t) => {
@@ -353,7 +356,7 @@ test('CoreConfig Build keeps XML special characters in attributes escaped', asyn
     });
 
     await fsp.mkdir(canonicalConfigDir, { recursive: true });
-    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(tmpWorkingDir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     const uidInject = '<uidInject uid="a&amp;b" toInject="&lt;__video url=&quot;rtsp://example.com/a?b=1&amp;c=2&quot;/&gt;"/>';
     const baseXml = await fsp.readFile('./CoreConfig.base.xml', 'utf-8');

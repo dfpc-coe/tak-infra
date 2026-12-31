@@ -6,8 +6,7 @@ import type { Static } from '@sinclair/typebox';
 import CoreConfigType from './src/CoreConfigType.js';
 import { createPublicKey, randomUUID } from 'node:crypto';
 import type { JsonWebKeyInput } from 'node:crypto';
-import { toPem } from 'jks-js';
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as xmljs from '@tak-ps/xml-js';
 
@@ -133,7 +132,8 @@ export async function build(
         })
     ]);
 
-    await fsp.copyFile(`${opts.tmpdir}/AmazonRootCA1.jks`, `${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`);
+    await fsp.copyFile(`${opts.tmpdir}/AmazonRootCA1.p12`, `${opts.takdir}/certs/amazon-certs/aws-root-ca.p12`);
+    await fsp.rm(`${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`, { force: true });
     await ensureCanonicalCoreConfig(runtimeCoreConfigPath, canonicalCoreConfigPath, opts.initialCoreConfigXml);
 
     console.log('ok - TAK Server - Loading canonical CoreConfig.xml from EFS');
@@ -155,21 +155,21 @@ export async function build(
 }
 
 async function ensureAmazonRootStore(opts: BuildOptions, shouldValidateKeystores: boolean) {
-    const amazonRootJksPath = `${opts.tmpdir}/AmazonRootCA1.jks`;
+    const amazonRootStorePath = `${opts.tmpdir}/AmazonRootCA1.p12`;
 
-    if (await pathExists(amazonRootJksPath)) {
+    if (await pathExists(amazonRootStorePath)) {
         return;
     }
 
     if (!shouldValidateKeystores) {
-        await fsp.writeFile(amazonRootJksPath, '');
+        await fsp.writeFile(amazonRootStorePath, '');
         return;
     }
 
     // Get AWS Root CA as the LDAP Stack is behind an NLB with an AWS Cert.
     const amazonRootPem = fileURLToPath(new URL('./AmazonRootCA1.pem', import.meta.url));
 
-    execSync(`yes | keytool -import -file ${amazonRootPem} -alias AWS -deststoretype JKS -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootJksPath}`, {
+    execSync(`yes | keytool -import -file ${amazonRootPem} -alias AWS -deststoretype PKCS12 -deststorepass INTENTIONALLY_NOT_SENSITIVE -keystore ${amazonRootStorePath}`, {
         stdio: 'inherit'
     });
 }
@@ -265,7 +265,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         networkAttributes.serverId = randomUUID();
     }
 
-    const letsEncryptKeystore = `${opts.takdir}/certs/files/${opts.domain}/letsencrypt.jks`;
+    const letsEncryptKeystore = `${opts.takdir}/certs/files/${opts.domain}/letsencrypt.p12`;
     const connectorDefaults = {
         enableNonAdminUI: false,
         enableAdminUI: true,
@@ -275,7 +275,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
     setAttributes(upsertNamedConnector(configuration, 'https'), {
         port: 8443,
         _name: 'https',
-        keystore: 'JKS',
+        keystore: 'PKCS12',
         keystoreFile: letsEncryptKeystore,
         keystorePass: 'atakatak'
     }, connectorDefaults);
@@ -284,7 +284,7 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         port: 8446,
         clientAuth: 'false',
         _name: 'cert_https',
-        keystore: 'JKS',
+        keystore: 'PKCS12',
         keystoreFile: letsEncryptKeystore,
         keystorePass: 'atakatak'
     }, connectorDefaults);
@@ -308,8 +308,8 @@ function applyDeployConfiguration(coreConfig: Static<typeof CoreConfigType>, opt
         userObjectClass: 'user',
         groupBaseRDN: `ou=groups,${opts.ldap.dn}`,
         userBaseRDN: `ou=users,${opts.ldap.dn}`,
-        ldapsTruststore: 'JKS',
-        ldapsTruststoreFile: `${opts.takdir}/certs/amazon-certs/aws-root-ca.jks`,
+        ldapsTruststore: 'PKCS12',
+        ldapsTruststoreFile: `${opts.takdir}/certs/amazon-certs/aws-root-ca.p12`,
         ldapsTruststorePass: 'INTENTIONALLY_NOT_SENSITIVE',
         roleAttribute: 'memberOf'
     }, {
@@ -662,9 +662,14 @@ function validateKeystore(takdir: string, file: string, pass?: string) {
     if (pass === undefined) return;
 
     try {
-        toPem(fs.readFileSync(resolved), pass);
+        execFileSync('keytool', ['-list', '-keystore', resolved, '-storepass:env', 'KEYSTORE_PASS'], {
+            env: { ...process.env, KEYSTORE_PASS: pass },
+            stdio: ['ignore', 'pipe', 'pipe'],
+            encoding: 'utf8'
+        });
     } catch (err) {
-        throw new Error(`Failed to read keystore ${resolved}: ${err instanceof Error ? err.message : String(err)}`, { cause: err });
+        const output = (err as { stdout?: string }).stdout?.trim();
+        throw new Error(`Failed to read keystore ${resolved}: ${output || (err instanceof Error ? err.message : String(err))}`, { cause: err });
     }
 }
 

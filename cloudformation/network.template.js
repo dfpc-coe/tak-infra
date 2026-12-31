@@ -34,6 +34,24 @@ export default cf.merge(
             CreateProdResources: cf.equals(cf.ref('HighAvailability'), 'true')
         },
         Resources: {
+            TaskCpu: {
+                Type: 'AWS::SSM::Parameter',
+                Properties: {
+                    Name: cf.join(['/', cf.stackName, '/task-cpu']),
+                    Description: 'CPU units of the TAK Server task, read by the service stack',
+                    Type: 'String',
+                    Value: cf.if('CreateProdResources', String(1024 * 8), String(1024 * 4))
+                }
+            },
+            TaskMemory: {
+                Type: 'AWS::SSM::Parameter',
+                Properties: {
+                    Name: cf.join(['/', cf.stackName, '/task-memory']),
+                    Description: 'Memory (MiB) of the TAK Server task, read by the service stack',
+                    Type: 'String',
+                    Value: cf.if('CreateProdResources', String(4096 * 8), String(4096 * 4))
+                }
+            },
             ApplicationAssociation: {
                 Type: 'AWS::ServiceCatalogAppRegistry::ResourceAssociation',
                 Properties: {

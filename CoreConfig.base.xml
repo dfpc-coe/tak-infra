@@ -2,13 +2,13 @@
 <Configuration xmlns="http://bbn.com/marti/xml/config">
     <network multicastTTL="5" serverId="REPLACE_ME" version="REPLACE_ME" cloudwatchEnable="true" cloudwatchName="REPLACE_ME">
         <input auth="x509" _name="stdssl" protocol="tls" port="8089" coreVersion="2"/>
-        <connector port="8443" _name="https" keystore="JKS" keystoreFile="REPLACE_ME" keystorePass="REPLACE_ME"/>
+        <connector port="8443" _name="https" keystore="PKCS12" keystoreFile="REPLACE_ME" keystorePass="REPLACE_ME"/>
         <connector port="8444" useFederationTruststore="true" _name="fed_https"/>
-        <connector port="8446" clientAuth="false" _name="cert_https" keystore="JKS" keystoreFile="REPLACE_ME" keystorePass="REPLACE_ME" enableNonAdminUI="false"/>
+        <connector port="8446" clientAuth="false" _name="cert_https" keystore="PKCS12" keystoreFile="REPLACE_ME" keystorePass="REPLACE_ME" enableNonAdminUI="false"/>
         <announce/>
     </network>
     <auth default="ldap" x509groups="true" x509addAnonymous="false" x509useGroupCache="true" x509useGroupCacheDefaultActive="true" x509checkRevocation="true" x509requireCertInDb="true">
-        <ldap url="REPLACE_ME" userstring="REPLACE_ME" updateinterval="60" groupprefix="" groupNameExtractorRegex="CN=(.*?)(?:,|$)" style="DS" serviceAccountDN="REPLACE_ME" serviceAccountCredential="REPLACE_ME" groupObjectClass="groupOfNames" groupBaseRDN="REPLACE_ME" ldapsTruststore="JKS" ldapsTruststoreFile="REPLACE_ME" ldapsTruststorePass="REPLACE_ME" enableConnectionPool="false"/>
+        <ldap url="REPLACE_ME" userstring="REPLACE_ME" updateinterval="60" groupprefix="" groupNameExtractorRegex="CN=(.*?)(?:,|$)" style="DS" serviceAccountDN="REPLACE_ME" serviceAccountCredential="REPLACE_ME" groupObjectClass="groupOfNames" groupBaseRDN="REPLACE_ME" ldapsTruststore="PKCS12" ldapsTruststoreFile="REPLACE_ME" ldapsTruststorePass="REPLACE_ME" enableConnectionPool="false"/>
         <File location="UserAuthenticationFile.xml"/>
         <oauth oauthUseGroupCache="true"/>
     </auth>

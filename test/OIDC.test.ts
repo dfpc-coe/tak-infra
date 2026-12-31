@@ -52,7 +52,7 @@ async function workspace(t: TestContext) {
     const configPath = join(takdir, 'config-persist', 'CoreConfig.xml');
     await fsp.mkdir(join(takdir, 'config-persist'));
     await fsp.copyFile('./CoreConfig.base.xml', configPath);
-    await fsp.writeFile(join(takdir, 'AmazonRootCA1.jks'), 'fake-jks');
+    await fsp.writeFile(join(takdir, 'AmazonRootCA1.p12'), 'fake-p12');
 
     return {
         configPath,
